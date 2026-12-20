@@ -2,6 +2,7 @@
 #import "../components.typ": *
 
 #heading(level: 1, numbering: none)[Lampiran B: Templat ADR dan Daftar Periksa Review Arsitektur]
+#set heading(numbering: none)
 
 Lampiran ini berisi templat yang bisa Anda salin ke repo tim. Templat ADR mengikuti struktur yang diperkenalkan Michael Nygard dengan sedikit tambahan. Daftar periksa review menggabungkan daftar periksa dari setiap bab menjadi satu dokumen yang bisa dipakai saat meninjau desain baru.
 

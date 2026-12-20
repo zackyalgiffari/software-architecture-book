@@ -2,6 +2,7 @@
 #import "../components.typ": *
 
 #heading(level: 1, numbering: none)[Lampiran C: Bacaan Lanjut]
+#set heading(numbering: none)
 
 Daftar ini sengaja pendek. Setiap entri diberi satu atau dua kalimat tentang alasan membacanya, supaya Anda bisa memilih sesuai kebutuhan. Tahun yang dicantumkan adalah tahun edisi yang dirujuk di buku ini; beberapa buku sudah punya edisi yang lebih baru.
 

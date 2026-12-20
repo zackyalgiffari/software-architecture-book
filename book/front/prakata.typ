@@ -2,6 +2,7 @@
 #import "../components.typ": *
 
 #heading(level: 1, numbering: none)[Prakata]
+#set heading(numbering: none)
 
 Buku ini lahir dari pertanyaan yang sering muncul saat seorang engineer mulai dipercaya mengambil keputusan yang lebih besar: bagaimana saya tahu keputusan ini benar? Jawaban jujurnya, Anda jarang bisa tahu dengan pasti. Yang bisa Anda lakukan adalah memahami pilihan yang tersedia, menyebut harga dari setiap pilihan, dan mencatat alasan Anda supaya keputusan itu bisa dinilai ulang nanti. Buku ini mengajarkan cara melakukan ketiganya.
 
