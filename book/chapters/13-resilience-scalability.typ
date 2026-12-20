@@ -4,13 +4,13 @@
 
 = Resilience dan Scalability <bab-13>
 
-Panen Raya 2024 dibuka pukul 20.00. Tujuh menit kemudian, API salah satu mitra kurir mulai menjawab dalam 25 detik, padahal biasanya 300 ms. Service Pengiriman memanggil API itu untuk menghitung ongkos kirim di halaman checkout.
+Panen Raya 2024 dibuka pukul 20.00. Tujuh menit kemudian, API salah satu mitra kurir mulai menjawab dalam 25 detik, padahal biasanya 300 ms. _Service_ Pengiriman memanggil API itu untuk menghitung ongkos kirim di halaman checkout.
 
-Tidak ada komponen yang mati. Semua panggilan akhirnya dijawab. Namun dalam empat menit, checkout Lumbung berhenti melayani siapa pun, termasuk pembeli yang memilih kurir lain. Semua _worker_ Pengiriman sedang menunggu mitra yang lambat. Service Pesanan menunggu Pengiriman. Aplikasi mobile yang tidak sabar mengirim ulang permintaan, sehingga antrean makin panjang.
+Tidak ada komponen yang mati. Semua panggilan akhirnya dijawab. Namun dalam empat menit, checkout Lumbung berhenti melayani siapa pun, termasuk pembeli yang memilih kurir lain. Semua _worker_ Pengiriman sedang menunggu mitra yang lambat. _Service_ Pesanan menunggu Pengiriman. Aplikasi mobile yang tidak sabar mengirim ulang permintaan, sehingga antrean makin panjang.
 
 Dependensi yang lambat ternyata lebih berbahaya daripada dependensi yang mati. Dependensi yang mati gagal dengan cepat. Dependensi yang lambat menahan sumber daya pemanggilnya sampai habis.
 
-Bab ini membahas dua sifat yang saling terkait. Ketahanan (_resilience_) adalah kemampuan sistem tetap melayani saat sebagian komponennya bermasalah. Skalabilitas adalah kemampuan sistem tetap cepat saat bebannya naik. Setelah bab ini, Anda akan bisa memasang _timeout_, _retry_, dan Circuit Breaker tanpa memperparah gangguan. Anda juga akan bisa membatasi kerusakan dengan Bulkhead dan _load shedding_, menerapkan _rate limiting_, dan menghitung kapasitas untuk lonjakan seperti Panen Raya.
+Ketahanan (_resilience_) adalah kemampuan sistem tetap melayani saat sebagian komponennya bermasalah. Skalabilitas adalah kemampuan sistem tetap cepat saat bebannya naik. Setelah bab ini, Anda akan bisa memasang _timeout_, _retry_, dan Circuit Breaker tanpa memperparah gangguan. Anda juga akan bisa membatasi kerusakan dengan Bulkhead dan _load shedding_, menerapkan _rate limiting_, dan menghitung kapasitas untuk lonjakan seperti Panen Raya.
 
 == Timeout berlapis
 
@@ -18,15 +18,15 @@ _Timeout_ adalah batas waktu menunggu jawaban. Insiden di awal bab terjadi karen
 
 #bab(10) membahas cara memilih nilai _timeout_ untuk satu panggilan. Di sistem dengan banyak lapisan, ada aturan tambahan: _timeout_ lapisan dalam harus lebih pendek daripada lapisan luar. Misalkan gateway menyerah setelah 5 detik, tetapi Pesanan masih menunggu Pengiriman sampai 10 detik. Pesanan terus bekerja untuk permintaan yang sudah ditinggalkan pengguna. Pekerjaan itu sia-sia, tetapi tetap memakan kapasitas.
 
-Lumbung menyusun _timeout_ checkout sebagai anggaran waktu. Gateway memberi 3 detik. Pesanan memakai paling lama 2,5 detik, dan dari situ memberi Pengiriman 900 ms untuk ongkos kirim. Pengiriman memberi mitra kurir 500 ms per percobaan. Sisa anggaran dikirim ke lapisan berikutnya lewat _header_, sehingga _service_ di hilir tahu kapan pemanggilnya akan menyerah. gRPC punya mekanisme serupa secara bawaan, yang disebut _deadline_.
+Lumbung menyusun _timeout_ checkout sebagai anggaran waktu. Gateway memberi 3 detik. Pesanan memakai paling lama 2,5 detik, dan dari situ memberi Pengiriman 900 ms untuk ongkos kirim. Pengiriman memberi mitra kurir 500 ms per percobaan. Sisa anggaran dikirim ke lapisan berikutnya lewat _header_, sehingga _service_ di hilir tahu kapan pemanggilnya akan menyerah (_deadline propagation_, #bab(10)).
 
-Ada jebakan di _timeout_ HTTP. httpx membedakan _timeout_ untuk membuka koneksi, menulis, membaca, dan menunggu koneksi dari _pool_. _Timeout_ baca berlaku untuk setiap potongan data, bukan untuk seluruh respons. Server yang mengirim satu byte setiap 4 detik tidak akan pernah memicu _timeout_ baca 5 detik. Karena itu Lumbung selalu memasang batas total dengan `asyncio.timeout()` di sekeliling panggilan, termasuk semua percobaan ulangnya.
+_Timeout_ per tahap di httpx saja tidak cukup. Seperti dibahas di #bab(10), _timeout_ baca berlaku untuk setiap potongan data, bukan untuk seluruh respons. Karena itu Lumbung selalu memasang batas total dengan `asyncio.timeout()` di sekeliling panggilan, termasuk semua percobaan ulangnya.
 
 == Retry tanpa badai
 
 Banyak kegagalan di sistem terdistribusi bersifat sementara. Paket hilang, pod sedang dimulai ulang, atau _leader_ basis data sedang berganti. Mencoba ulang (_retry_) sering berhasil. Namun _retry_ juga alat yang paling mudah mengubah masalah kecil menjadi besar. Setiap _retry_ adalah beban tambahan yang datang tepat saat dependensi sedang kesulitan.
 
-Lumbung memegang tiga aturan. Pertama, hanya error sementara yang dicoba ulang: _timeout_, 503, dan 429. Error 400 atau 404 tidak akan berubah jika diulang. Kedua, hanya operasi idempoten yang dicoba ulang (#bab(10)). Ketiga, jeda antarpercobaan bertambah secara eksponensial dan diberi variasi acak.
+Lumbung memegang tiga aturan. Pertama, hanya _error_ sementara yang dicoba ulang: _timeout_, 503, dan 429. _Error_ 400 atau 404 tidak akan berubah jika diulang. Kedua, hanya operasi idempoten yang dicoba ulang (#bab(10)). Ketiga, jeda antarpercobaan bertambah secara eksponensial dan diberi variasi acak.
 
 Aturan ketiga butuh penjelasan. Misalkan Pembayaran dimulai ulang, dan 1.000 klien gagal pada detik yang sama. Dengan _exponential backoff_ biasa, semua klien menunggu 1 detik, lalu 2, lalu 4. Beban tetap datang bergelombang, karena semua klien memakai jadwal yang sama. Marc Brooker dari AWS menunjukkan bahwa variasi acak, atau _jitter_, memecah gelombang ini.#footnote[Marc Brooker, "Exponential Backoff And Jitter", AWS Architecture Blog, 2015.] Pada strategi _full jitter_, setiap klien menunggu waktu acak antara nol dan batas eksponensialnya. @gbr-13-retry menunjukkan hasil simulasinya.
 
@@ -95,7 +95,7 @@ Tenacity menyediakan strategi ini sebagai `wait_random_exponential`. @kode-13-re
       async with asyncio.timeout(0.9):  # batas total, termasuk retry
           return await _ambil_tarif(kode_rute)
   ```,
-  caption: [_Timeout_ per tahap, _retry_ dengan _full jitter_ hanya untuk error sementara, dan batas total 900 ms.],
+  caption: [_Timeout_ per tahap, _retry_ dengan _full jitter_ hanya untuk _error_ sementara, dan batas total 900 ms.],
   placement: auto,
 ) <kode-13-retry>
 
@@ -104,9 +104,9 @@ _Retry_ juga berlipat di setiap lapisan. Jika aplikasi mobile, BFF, dan Pesanan 
 Ada satu variasi _retry_ yang tujuannya berbeda, yaitu memotong ekor latensi. Jeffrey Dean dan Luiz André Barroso menyebutnya _hedged request_.#footnote[Jeffrey Dean dan Luiz André Barroso, "The Tail at Scale", _Communications of the ACM_, 2013.] Jika permintaan pertama belum dijawab setelah melewati p95 latensi normalnya, klien mengirim permintaan kedua ke replika lain dan memakai jawaban yang datang lebih dulu. Beban tambahannya hanya sekitar 5%, karena hanya permintaan paling lambat yang dikirim dua kali. Lumbung memakainya untuk bacaan katalog yang idempoten, tidak pernah untuk tulisan.
 
 #insiden(judul: [Rilis dua menit yang menjadi gangguan empat belas menit])[
-  Pada Oktober 2024, tim Pembayaran merilis versi baru dengan _rolling update_. Selama sekitar 40 detik, sebagian permintaan gagal dengan 503. Aplikasi mobile, BFF Mobile, dan Pesanan masing-masing mencoba ulang tiga kali, dengan jeda tetap 1 detik dan tanpa _jitter_.
+  Pada Oktober 2024, tim Pembayaran merilis versi baru dengan _rolling update_, yaitu mengganti pod lama dengan pod baru secara bertahap. Selama sekitar 40 detik, sebagian permintaan gagal dengan 503. Aplikasi mobile, BFF Mobile, dan Pesanan masing-masing mencoba ulang tiga kali, dengan jeda tetap 1 detik dan tanpa _jitter_.
 
-  Lalu lintas ke Pembayaran melonjak sekitar sembilan kali lipat. Pod baru langsung kebanjiran sebelum sempat lolos _readiness probe_, sehingga Kubernetes terus menganggapnya belum siap. Rilis yang seharusnya selesai dalam dua menit berubah menjadi gangguan empat belas menit. Setelah insiden ini, _retry_ hanya boleh dilakukan di Pesanan, dengan _full jitter_ dan anggaran _retry_ 10%.
+  Lalu lintas ke Pembayaran melonjak sekitar sembilan kali lipat. Setiap pod baru yang lolos pemeriksaan kesiapan (_readiness probe_) langsung kebanjiran, gagal di pemeriksaan berikutnya, lalu dikeluarkan lagi dari pembagian lalu lintas. Rilis yang seharusnya selesai dalam dua menit berubah menjadi gangguan empat belas menit. Setelah insiden ini, _retry_ hanya boleh dilakukan di Pesanan, dengan _full jitter_ dan anggaran _retry_ 10%.
 ]
 
 == Circuit Breaker
@@ -115,7 +115,7 @@ Kembali ke insiden mitra kurir. _Timeout_ yang lebih pendek mengurangi kerusakan
 
 Circuit Breaker melakukan itu. Michael Nygard mempopulerkan pola ini dalam _Release It!_.#footnote[Michael T. Nygard, _Release It! Design and Deploy Production-Ready Software_, edisi ke-2, Pragmatic Bookshelf, 2018. Edisi pertama terbit 2007.] Namanya diambil dari pemutus arus listrik di rumah. Saat arus berlebih, pemutus memutus aliran supaya kabel tidak terbakar. Bedanya, pemutus listrik harus dinaikkan lagi dengan tangan. Circuit Breaker di perangkat lunak mencoba menyambung lagi sendiri.
 
-@gbr-13-cb menunjukkan tiga statusnya. Dalam status tertutup, panggilan lewat seperti biasa, dan breaker mencatat hasilnya. Jika persentase kegagalan dalam jendela terakhir melewati ambang, breaker berpindah ke status terbuka. Dalam status terbuka, semua panggilan langsung gagal tanpa menyentuh jaringan. Setelah jeda tertentu, breaker masuk ke status setengah terbuka dan membiarkan satu panggilan uji lewat. Jika panggilan itu berhasil, breaker tertutup lagi. Jika gagal, breaker terbuka lagi dan menunggu jeda berikutnya.
+@gbr-13-cb menunjukkan tiga statusnya. Dalam status tertutup, panggilan lewat seperti biasa, dan _breaker_ mencatat hasilnya. Jika persentase kegagalan dalam jendela terakhir melewati ambang, _breaker_ berpindah ke status terbuka. Dalam status terbuka, semua panggilan langsung gagal tanpa menyentuh jaringan. Setelah jeda tertentu, _breaker_ masuk ke status setengah terbuka dan membiarkan satu panggilan uji lewat. Jika panggilan itu berhasil, _breaker_ tertutup lagi. Jika gagal, _breaker_ terbuka lagi dan menunggu jeda berikutnya.
 
 #gambar(
   arsitektur(
@@ -132,7 +132,7 @@ Circuit Breaker melakukan itu. Michael Nygard mempopulerkan pola ini dalam _Rele
   label: <gbr-13-cb>,
 )
 
-@kode-13-cb adalah implementasi kecilnya. Breaker menyimpan hasil 20 panggilan terakhir. Panggilan pertama setelah jeda menjadi panggilan uji. Panggilan lain yang datang selama uji berlangsung tetap ditolak.
+@kode-13-cb adalah implementasi kecilnya. _Breaker_ menyimpan hasil 20 panggilan terakhir. Panggilan pertama setelah jeda menjadi panggilan uji. Panggilan lain yang datang selama uji berlangsung tetap ditolak.
 
 #figure(
   ```python
@@ -164,13 +164,14 @@ Circuit Breaker melakukan itu. Michael Nygard mempopulerkan pola ini dalam _Rele
               self.status = "setengah"  # panggilan ini menjadi uji
           elif self.status == "setengah":
               raise SirkuitTerbuka()  # uji lain sedang berjalan
+          gagal = False
           try:
-              hasil = await fungsi()
+              return await fungsi()
           except (TimeoutError, GagalSementara):
-              self._catat(gagal=True)
+              gagal = True
               raise
-          self._catat(gagal=False)
-          return hasil
+          finally:
+              self._catat(gagal=gagal)  # selalu dicatat agar uji tidak macet
 
       def _catat(self, gagal: bool) -> None:
           if self.status == "setengah":
@@ -183,23 +184,23 @@ Circuit Breaker melakukan itu. Michael Nygard mempopulerkan pola ini dalam _Rele
           if penuh and sum(self.gagal) / len(self.gagal) >= self.ambang:
               self.status, self.dibuka_pada = "terbuka", time.monotonic()
   ```,
-  caption: [Circuit Breaker sederhana. Hanya error yang menandakan dependensi bermasalah yang dihitung sebagai kegagalan.],
+  caption: [Circuit Breaker sederhana. Hanya _error_ yang menandakan dependensi bermasalah yang dihitung sebagai kegagalan.],
   placement: auto,
 ) <kode-13-cb>
 
-Pemanggil yang menerima `SirkuitTerbuka` harus punya rencana cadangan. Untuk ongkos kirim, Lumbung menyembunyikan mitra kurir yang breaker-nya terbuka dan menampilkan mitra lain. Breaker dipasang per mitra, bukan satu untuk seluruh Pengiriman. Jika satu breaker dipakai bersama, satu mitra yang rusak akan memutus semua mitra.
+Pemanggil yang menerima `SirkuitTerbuka` harus punya rencana cadangan. Untuk ongkos kirim, Lumbung menyembunyikan mitra kurir yang _breaker_-nya terbuka dan menampilkan mitra lain. _Breaker_ dipasang per mitra, bukan satu untuk seluruh Pengiriman. Jika satu _breaker_ dipakai bersama, satu mitra yang rusak akan memutus semua mitra.
 
-Breaker di @kode-13-cb menyimpan statusnya di memori setiap pod, sehingga setiap pod belajar sendiri. Dengan 16 pod Pengiriman, artinya ada 16 panggilan uji setiap kali jeda berakhir, dan Lumbung menerima biaya itu. Sebagian tim memasang perilaku serupa di _service mesh_, misalnya lewat fitur _outlier detection_ di Envoy, supaya tidak perlu menulisnya di setiap _service_.
+_Breaker_ di @kode-13-cb menyimpan statusnya di memori setiap pod, sehingga setiap pod belajar sendiri. Dengan 16 pod Pengiriman, artinya ada 16 panggilan uji setiap kali jeda berakhir, dan Lumbung menerima biaya itu. Sebagian tim memasang perilaku serupa di _service mesh_, yaitu lapisan proksi yang berdiri di samping setiap _service_ dan mengatur lalu lintasnya. Contohnya fitur _outlier detection_ di Envoy. Dengan begitu, _breaker_ tidak perlu ditulis ulang di setiap _service_.
 
 == Membatasi kerusakan
 
-Circuit Breaker bereaksi setelah kegagalan terlihat. Pola-pola berikut membatasi seberapa jauh kerusakan bisa menyebar, bahkan sebelum breaker terbuka.
+Circuit Breaker bereaksi setelah kegagalan terlihat. Pola-pola berikut membatasi seberapa jauh kerusakan bisa menyebar, bahkan sebelum _breaker_ terbuka.
 
 === Bulkhead
 
 Kapal dibagi menjadi beberapa ruang kedap air yang disebut sekat (_bulkhead_). Jika lambung bocor, air hanya memenuhi satu ruang, dan kapal tetap mengapung. Pola Bulkhead menerapkan ide yang sama pada sumber daya. Setiap dependensi mendapat jatah sendiri, sehingga satu dependensi yang bermasalah tidak menghabiskan jatah yang lain.
 
-Di Pengiriman, setiap mitra kurir sekarang mendapat `asyncio.Semaphore(20)`: paling banyak 20 panggilan bersamaan per pod. Panggilan ke-21 langsung gagal, bukan mengantre. Seandainya sekat ini sudah ada pada 2024, mitra yang lambat hanya menghabiskan 20 slot, dan slot lain tetap melayani mitra lain. Bulkhead juga berlaku di tingkat yang lebih besar. Lumbung menjalankan checkout dan halaman katalog di kelompok pod yang terpisah, sehingga lonjakan orang yang melihat-lihat tidak memakan kapasitas checkout.
+Di Pengiriman, setiap mitra kurir sekarang mendapat `asyncio.Semaphore(20)`: paling banyak 20 panggilan bersamaan per pod. Panggilan ke-21 langsung gagal, bukan mengantre. Pemakaian biasa lewat `async with` justru membuat panggilan menunggu giliran, sehingga kode Lumbung mengecek `locked()` lebih dulu. Seandainya sekat ini sudah ada pada 2024, mitra yang lambat hanya menghabiskan 20 slot, dan slot lain tetap melayani mitra lain. Bulkhead juga berlaku di tingkat yang lebih besar. Lumbung menjalankan checkout dan halaman katalog di kelompok pod yang terpisah, sehingga lonjakan orang yang melihat-lihat tidak memakan kapasitas checkout.
 
 === Load shedding
 
@@ -223,12 +224,12 @@ Rencana cadangan (_fallback_) menentukan apa yang dilihat pengguna saat sebuah d
   table(
     columns: (1fr, 1.3fr, 1.7fr),
     [Fitur], [Gangguan], [Rencana cadangan],
-    [Rekomendasi produk], [Service rekomendasi lambat atau mati], [Produk terlaris per kota dari _cache_, diperbarui setiap jam],
+    [Rekomendasi produk], [_Service_ rekomendasi lambat atau mati], [Produk terlaris per kota dari _cache_, diperbarui setiap jam],
     [Ongkos kirim], [Breaker satu mitra kurir terbuka], [Sembunyikan mitra itu, tampilkan mitra lain],
     [Pencarian semantik], [Model _embedding_ atau pgvector gagal], [Pencarian kata kunci di OpenSearch],
     [Ulasan produk], [Penyimpanan ulasan lambat], [Sembunyikan bagian ulasan],
     [Tanya Lumbung], [Semua model gagal], [Tombol "hubungi petugas"],
-    [Pembayaran], [Gerbang pembayaran tidak menjawab], [Tidak ada cadangan. Tolak dengan pesan yang jelas, jangan menebak status.],
+    [Pembayaran], [Gerbang pembayaran tidak menjawab], [Tidak ada cadangan. Tampilkan pesan yang jelas, jangan menebak status (#bab(10)).],
   ),
   caption: [Rencana cadangan untuk beberapa fitur Lumbung.],
 ) <tbl-13-cadangan>
@@ -308,7 +309,7 @@ Kode itu menyimpan ember di memori satu proses. Jika ada 12 pod, batas efektifny
 
 Algoritma lain memakai jendela waktu. Jendela tetap (_fixed window_) menghitung permintaan per menit kalender. Kelemahannya, klien bisa mengirim 100 permintaan di detik terakhir satu menit dan 100 lagi di detik pertama menit berikutnya. Hasilnya 200 permintaan dalam dua detik. Jendela geser (_sliding window_) menghitung permintaan dalam 60 detik terakhir dari saat ini, sehingga lonjakan di batas menit hilang.
 
-Lumbung menerapkan batas laju di tiga tempat. Gateway membatasi per kunci API dan per alamat IP untuk menahan penyalahgunaan kasar. _Service_ membatasi per pengguna untuk operasi yang mahal, seperti Tanya Lumbung. Untuk Tanya Lumbung, yang diambil dari ember adalah jumlah token LLM, bukan jumlah permintaan, karena satu pertanyaan panjang bisa seratus kali lebih mahal daripada pertanyaan pendek (#bab(23)). Klien keluar membatasi panggilannya sendiri ke API mitra, supaya Lumbung tidak melanggar kuota mitra lalu diblokir.
+Lumbung menerapkan batas laju di tiga tempat. Gateway membatasi per kunci API dan per alamat IP untuk menahan penyalahgunaan kasar. _Service_ membatasi per pengguna untuk operasi yang mahal, seperti Tanya Lumbung. Untuk Tanya Lumbung, yang diambil dari ember adalah jumlah token LLM, bukan jumlah permintaan. Satu pertanyaan panjang bisa seratus kali lebih mahal daripada pertanyaan pendek (#bab(23)). Terakhir, klien yang memanggil API mitra membatasi dirinya sendiri, supaya Lumbung tidak melanggar kuota mitra lalu diblokir.
 
 == Menambah kapasitas
 
@@ -316,7 +317,7 @@ Ada dua cara menambah kapasitas. Skala vertikal berarti mesin yang lebih besar: 
 
 Skala vertikal sederhana, karena kode tidak perlu berubah. Batasnya adalah ukuran mesin terbesar dan harganya, yang naik lebih cepat daripada kapasitasnya. Satu mesin besar juga tetap satu titik gagal. Lumbung masih menskalakan PostgreSQL Pesanan secara vertikal, karena memecah basis data jauh lebih mahal (#bab(12)).
 
-Skala horizontal hampir tidak punya batas, tetapi menuntut satu syarat: _service_ tidak boleh menyimpan status di memori prosesnya. Jika sesi pengguna tersimpan di memori pod A, pod B tidak mengenali pengguna itu di permintaan berikutnya. Lumbung menyimpan sesi di Redis, berkas unggahan di penyimpanan objek, dan pekerjaan latar belakang di Kafka. Hasilnya, setiap pod bisa melayani permintaan apa pun, dan pod bisa ditambah atau dibuang kapan saja.
+Skala horizontal bisa tumbuh jauh melampaui satu mesin, tetapi menuntut satu syarat: _service_ tidak boleh menyimpan status di memori prosesnya. Jika sesi pengguna tersimpan di memori pod A, pod B tidak mengenali pengguna itu di permintaan berikutnya. Lumbung menyimpan sesi di Redis, berkas unggahan di penyimpanan objek, dan pekerjaan latar belakang di Kafka. Hasilnya, setiap pod bisa melayani permintaan apa pun, dan pod bisa ditambah atau dibuang kapan saja.
 
 _Load balancer_ membagi permintaan ke pod-pod itu. Strategi _round robin_ membagi secara bergiliran, dan cukup untuk permintaan yang waktunya seragam. Jika sebagian permintaan butuh 20 ms dan sebagian 2 detik, _round robin_ bisa menumpuk permintaan lambat di satu pod. Strategi _least outstanding requests_ mengirim ke pod dengan permintaan aktif paling sedikit. Variasi yang murah adalah _power of two choices_: pilih dua pod secara acak, lalu kirim ke yang lebih lengang.#footnote[Michael Mitzenmacher, "The Power of Two Choices in Randomized Load Balancing", _IEEE Transactions on Parallel and Distributed Systems_, 2001.]
 
@@ -363,7 +364,7 @@ Berapa pod yang harus disiapkan pukul 19.30? Lumbung menjawabnya dengan Hukum Li
 
 $ L = lambda W $
 
-Contoh sehari-hari: jika 2 pembeli datang ke kasir setiap menit, dan setiap pembeli menghabiskan 3 menit di antrean dan di kasir, rata-rata ada 6 pembeli di area kasir. Hukum ini berlaku untuk sistem apa pun yang stabil, tanpa peduli bentuk antreannya. Yang dibutuhkan hanya rata-rata. @tbl-13-kapasitas menunjukkan hitungan untuk service Pesanan saat Panen Raya 2026.
+Contoh sehari-hari: 2 pembeli datang ke kasir setiap menit, dan setiap pembeli menghabiskan 3 menit di antrean dan di kasir. Rata-rata ada 6 pembeli di area kasir. Hukum ini berlaku untuk sistem apa pun yang stabil, tanpa peduli bentuk antreannya. Yang dibutuhkan hanya rata-rata. @tbl-13-kapasitas menunjukkan hitungan untuk _service_ Pesanan saat Panen Raya 2026.
 
 #figure(
   table(
@@ -378,7 +379,7 @@ Contoh sehari-hari: jika 2 pembeli datang ke kasir setiap menit, dan setiap pemb
     [7. Koneksi basis data aktif], [150 × 0,12 detik waktu di basis data], [18 rata-rata, _pool_ 12 × 5 = 60],
     [8. Panggilan ke Pembayaran], [150 × 0,2 detik], [30 bersamaan],
   ),
-  caption: [Perencanaan kapasitas service Pesanan untuk Panen Raya 2026 dengan Hukum Little.],
+  caption: [Perencanaan kapasitas _service_ Pesanan untuk Panen Raya 2026 dengan Hukum Little.],
 ) <tbl-13-kapasitas>
 
 Langkah 6 adalah langkah yang paling sering dilewati. Kapasitas yang pas 100% berarti antrean mulai terbentuk pada lonjakan sekecil apa pun, dan latensi naik tajam saat utilisasi mendekati penuh. Cadangan 40% juga memberi ruang jika satu dari tiga zona _cloud_ mati. Dalam kasus itu, 8 pod yang tersisa bekerja pada utilisasi sekitar 82%, masih di bawah batas.
@@ -389,16 +390,16 @@ Angka di tabel tetap perkiraan. Dua minggu sebelum Panen Raya, Lumbung mengujiny
 
 === Chaos engineering
 
-Uji beban menjawab pertanyaan "apakah sistem kuat menahan beban?". Chaos engineering menjawab pertanyaan lain: "apakah sistem bertahan saat sebagian komponennya rusak?". Caranya adalah eksperimen terkendali. Tim merumuskan hipotesis, misalnya "jika satu mitra kurir lambat 5 detik, checkout tetap berjalan dengan mitra lain". Lalu gangguan itu dimasukkan dengan sengaja, dan hasilnya diamati. Netflix mempopulerkan praktik ini lewat Chaos Monkey, alat yang mematikan _instance_ produksi secara acak.#footnote[Casey Rosenthal dan Nora Jones, _Chaos Engineering: System Resiliency in Practice_, O'Reilly, 2020.]
+Uji beban menjawab pertanyaan "apakah sistem kuat menahan beban?". _Chaos engineering_ menjawab pertanyaan lain: "apakah sistem bertahan saat sebagian komponennya rusak?". Caranya adalah eksperimen terkendali. Tim merumuskan hipotesis, misalnya "jika satu mitra kurir lambat 5 detik, checkout tetap berjalan dengan mitra lain". Lalu gangguan itu dimasukkan dengan sengaja, dan hasilnya diamati. Netflix mempopulerkan praktik ini lewat Chaos Monkey, alat yang mematikan _instance_ produksi secara acak.#footnote[Casey Rosenthal dan Nora Jones, _Chaos Engineering: System Resiliency in Practice_, O'Reilly, 2020.]
 
 Lumbung memulainya dengan sederhana. Sebulan sekali, tim platform yang dipimpin Bagas mengadakan hari latihan di _staging_. Mereka memperlambat API mitra, mematikan satu node Redis, dan memutus satu zona. Eksperimen pertama langsung menemukan masalah. Rekomendasi cadangan "produk terlaris" tidak pernah tampil, karena kunci _cache_-nya salah ketik sejak dibuat. Jalur cadangan itu belum pernah dijalankan sekali pun.
 
 #ai-corner(judul: [Saat penyedia LLM lambat atau menolak])[
   Penyedia LLM adalah dependensi eksternal yang paling sering bermasalah di Tanya Lumbung. Gangguannya punya tiga bentuk khas. Pertama, HTTP 429 saat Lumbung melewati kuota token per menit. Kedua, latensi yang melebar: token pertama yang biasanya muncul dalam 0,8 detik bisa mundur menjadi 6 detik saat penyedia sedang padat. Ketiga, aliran yang berhenti di tengah: token sudah mengalir, lalu diam.
 
-  Semua pola di bab ini berlaku, dengan satu tambahan: _streaming_ butuh tiga _timeout_. Batas token pertama menentukan kapan berhenti menunggu dan pindah model. Lumbung memakai 4 detik, jauh di atas target 1,5 detik, karena tujuannya menangkap penyedia yang macet, bukan yang sedikit lambat. Batas jeda antartoken mendeteksi aliran yang macet. Batas total mencegah jawaban yang tidak pernah selesai. Pada contoh di bawah, galat 429 dan 503 dari penyedia dibungkus menjadi `LLMSibuk`. Model _gateway_ Lumbung (#bab(18)) menangani galat yang sama dengan mencoba ulang dan berpindah rute, dan memasang Circuit Breaker per penyedia dan per model.
+  Semua pola di bab ini berlaku, dengan satu tambahan: _streaming_ butuh tiga _timeout_. Batas token pertama menentukan kapan berhenti menunggu dan pindah model. Lumbung memakai 4 detik, jauh di atas target 1,5 detik, karena tujuannya menangkap penyedia yang macet, bukan yang sedikit lambat. Batas jeda antartoken mendeteksi aliran yang macet. Batas total mencegah jawaban yang tidak pernah selesai. Pada contoh di bawah, _error_ 429 dan 503 dari penyedia dibungkus menjadi `LLMSibuk`. Model _gateway_ Lumbung (#bab(18)) menangani _error_ yang sama dengan mencoba ulang dan berpindah rute. _Gateway_ itu juga memasang Circuit Breaker per penyedia dan per model.
 
-  Rencana cadangannya adalah model lain. Jika `lumbung-besar` gagal atau terlalu lambat sebelum token pertama, Tanya Lumbung pindah ke `lumbung-sedang`, yang dipetakan ke penyedia berbeda. Perpindahan ini hanya aman sebelum token pertama terkirim. Setelah pengguna melihat separuh jawaban, berganti model diam-diam menghasilkan jawaban campuran. Karena itu, aliran yang macet di tengah dihentikan dengan pesan error dan tombol "coba lagi". Menunggu `retry-after` 20 detik juga bukan pilihan untuk percakapan; lebih baik langsung pindah model. @kode-13-llm menunjukkan alurnya.
+  Rencana cadangannya adalah model lain. Jika `lumbung-besar` gagal atau terlalu lambat sebelum token pertama, Tanya Lumbung pindah ke `lumbung-sedang`, yang dipetakan ke penyedia berbeda. Perpindahan ini hanya aman sebelum token pertama terkirim. Setelah pengguna melihat separuh jawaban, berganti model diam-diam menghasilkan jawaban campuran. Karena itu, aliran yang macet di tengah dihentikan dengan pesan _error_ dan tombol "coba lagi". Menunggu `Retry-After` selama 20 detik juga bukan pilihan untuk percakapan; lebih baik langsung pindah model. @kode-13-llm menunjukkan alurnya.
 ]
 
 #figure(
@@ -432,7 +433,7 @@ Lumbung memulainya dengan sederhana. Sebulan sekali, tim platform yang dipimpin 
 
 #daftar-periksa(
   [Apakah setiap panggilan jaringan punya _timeout_, dan apakah _timeout_ lapisan dalam lebih pendek daripada lapisan luar?],
-  [Apakah _retry_ hanya dilakukan di satu lapisan, hanya untuk error sementara, dengan _jitter_ dan anggaran _retry_?],
+  [Apakah _retry_ hanya dilakukan di satu lapisan, hanya untuk _error_ sementara, dengan _jitter_ dan anggaran _retry_?],
   [Untuk setiap dependensi, apa yang terjadi jika ia lambat 30 detik, bukan mati?],
   [Apakah Circuit Breaker dan Bulkhead dipasang per dependensi, bukan satu untuk semua?],
   [Fitur mana yang dibuang lebih dulu saat kelebihan beban, dan siapa yang memutuskan urutannya?],
@@ -446,5 +447,5 @@ Lumbung memulainya dengan sederhana. Sebulan sekali, tim platform yang dipimpin 
   [Ubah @kode-13-cb agar ambang kegagalan hanya dihitung jika jendela berisi minimal 10 panggilan, lalu tambahkan metrik yang mencatat setiap perubahan status.],
   [Ubah @kode-13-ember agar status ember disimpan di Redis. Bagian mana yang harus atomik, dan apa yang terjadi jika Redis tidak bisa dihubungi?],
   [Hitung ulang @tbl-13-kapasitas jika $W$ naik menjadi 0,6 detik karena Pembayaran melambat. Berapa pod yang dibutuhkan, dan apakah _pool_ koneksi basis data masih cukup?],
-  [Rancang satu eksperimen chaos untuk sistem Anda. Tulis hipotesis, gangguan yang dimasukkan, metrik yang diamati, dan kondisi untuk menghentikan eksperimen.],
+  [Rancang satu eksperimen _chaos engineering_ untuk sistem Anda. Tulis hipotesis, gangguan yang dimasukkan, metrik yang diamati, dan kondisi untuk menghentikan eksperimen.],
 )

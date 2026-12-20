@@ -51,12 +51,12 @@
 
 #let buku(body) = {
   set document(title: "Software Architecture: Dari Fondasi hingga Sistem AI")
-  set text(font: font-serif, size: 10.5pt, lang: "id", fill: warna.tinta, hyphenate: false)
-  set par(justify: false, linebreaks: "optimized", leading: 0.72em, spacing: 1.05em, first-line-indent: 0pt)
+  set text(font: font-serif, size: 10pt, lang: "id", fill: warna.tinta, hyphenate: false)
+  set par(justify: false, linebreaks: "optimized", leading: 0.7em, spacing: 1em, first-line-indent: 0pt)
   set page(
-    width: 170mm,
-    height: 240mm,
-    margin: (inside: 22mm, outside: 18mm, top: 24mm, bottom: 22mm),
+    width: 176mm,
+    height: 250mm,
+    margin: (inside: 20mm, outside: 16mm, top: 22mm, bottom: 20mm),
     header: context {
       let j = judul-aktif()
       if j != none {

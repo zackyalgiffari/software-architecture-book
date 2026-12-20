@@ -3,8 +3,8 @@
 
 #let _kotak(label, warna-garis, warna-latar, judul, body) = block(
   width: 100%,
-  // Kotak tidak dipotong antarhalaman supaya judulnya tidak tertinggal sendirian.
-  breakable: false,
+  // Kotak panjang boleh terpotong antarhalaman; label dan judul menempel pada isi (sticky).
+  breakable: true,
   above: 1.4em,
   below: 1.4em,
   inset: (x: 11pt, top: 9pt, bottom: 10pt),
@@ -13,12 +13,14 @@
   stroke: (left: 2.5pt + warna-garis),
 )[
   #set par(spacing: 0.85em)
-  #text(font: font-sans, size: 7.6pt, weight: "bold", tracking: 1.5pt, fill: warna-garis)[#upper(label)]
-  #if judul != none {
-    v(-0.35em)
-    text(font: font-sans, size: 9.6pt, weight: "semibold")[#judul]
-  }
-  #v(-0.1em)
+  #block(sticky: true, above: 0pt, below: 0.75em)[
+    #set par(spacing: 0.5em)
+    #text(font: font-sans, size: 7.6pt, weight: "bold", tracking: 1.5pt, fill: warna-garis)[#upper(label)]
+    #if judul != none {
+      parbreak()
+      text(font: font-sans, size: 9.6pt, weight: "semibold")[#judul]
+    }
+  ]
   #set text(size: 9.8pt)
   #body
 ]

@@ -10,7 +10,7 @@ Panen Raya 2023 menunjukkan batasnya. Lima menit setelah promo dibuka, CPU basis
 
 Setahun kemudian, masalahnya berbalik arah. Pembayaran dan Pengiriman menjadi _service_ sendiri dengan basis data sendiri, sehingga beban terbagi. Namun transaksi yang dulu mencakup semuanya sudah hilang. Sebuah pesanan bisa tercatat lunas di Pembayaran, tetapi masih menunggu pembayaran di Pesanan.
 
-Bab ini membahas di mana data disimpan, bagaimana data disalin, dan bagaimana data tetap benar saat tersebar. Setelah bab ini, Anda akan bisa memilih jenis basis data, memakai replika dan _cache_ tanpa menyajikan data basi di tempat yang salah, dan memecah data dengan _sharding_. Anda juga akan bisa menjaga konsistensi lintas _service_ dengan Transactional Outbox dan Saga.
+Setelah bab ini, Anda akan bisa memilih jenis basis data, memakai replika dan _cache_ tanpa menyajikan data basi di tempat yang salah, dan memecah data dengan _sharding_. Anda juga akan bisa menjaga konsistensi lintas _service_ dengan Transactional Outbox dan Saga.
 
 == Memilih jenis basis data
 
@@ -32,7 +32,7 @@ Setiap jenis basis data dirancang untuk pola akses tertentu. Pertanyaan yang tep
   caption: [Jenis basis data dan pemakaiannya di Lumbung.],
 ) <tbl-12-jenis>
 
-Memakai beberapa jenis penyimpanan dalam satu sistem disebut _polyglot persistence_.#footnote[Martin Fowler, "PolyglotPersistence", martinfowler.com, 2011.] Istilahnya terdengar modern, tetapi biayanya nyata. Setiap basis data baru butuh orang yang paham cara mencadangkan, memulihkan, memantau, dan memperbaruinya. Data juga harus disalin dari sumber utama. Setiap jalur salinan adalah tempat baru bagi data untuk tidak cocok.
+Memakai beberapa jenis penyimpanan dalam satu sistem disebut _polyglot persistence_.#footnote[Martin Fowler, "PolyglotPersistence", martinfowler.com, 2011.] Biayanya sering diremehkan. Setiap basis data baru butuh orang yang paham cara mencadangkan, memulihkan, memantau, dan memperbaruinya. Data juga harus disalin dari sumber utama. Setiap jalur salinan adalah tempat baru bagi data untuk tidak cocok.
 
 Untuk tim di bawah 30 engineer, saya menyarankan PostgreSQL sebagai pilihan awal untuk hampir semua kebutuhan. Tambahkan sistem lain hanya jika ada beban nyata yang tidak tertangani. PostgreSQL bisa menyimpan JSON, mencari teks dasar, dan menyimpan vektor lewat pgvector. Lumbung baru menambah OpenSearch pada 2024, saat pencarian teks PostgreSQL tidak lagi cukup untuk faset dan salah ketik di 600.000 produk.
 
@@ -48,7 +48,7 @@ Model yang paling umum adalah _leader-follower_, sering juga disebut _primary-re
     store((0, 0), [_Leader_], ket: [semua tulisan]),
     store((1, 0), [_Follower_ 1], ket: [baca]),
     store((2, 0), [_Follower_ 2], ket: [baca]),
-    svc((1, 1.3), [Service Pesanan]),
+    svc((1, 1.3), [_Service_ Pesanan]),
     edge((1, 1.3), (0, 0), "-|>", [tulis], label-side: left),
     edge((1, 1.3), (1, 0), "--|>"),
     edge((1, 1.3), (2, 0), "--|>", [baca], label-side: right),
@@ -61,7 +61,7 @@ Model yang paling umum adalah _leader-follower_, sering juga disebut _primary-re
 
 Pengiriman log ke _follower_ biasanya asinkron. _Leader_ tidak menunggu _follower_ sebelum menjawab "berhasil" ke aplikasi. Akibatnya, _follower_ selalu sedikit tertinggal. Jarak ini disebut _replication lag_. Dalam keadaan normal, _lag_ di Lumbung sekitar 10–50 ms. Saat ada migrasi besar, _lag_ pernah mencapai 40 detik.
 
-Lag kecil pun cukup untuk membingungkan pengguna. Seorang pembeli membayar pesanan, lalu langsung diarahkan ke halaman "Pesanan Saya". Halaman itu membaca dari _follower_ yang tertinggal 200 ms, sehingga pesanan masih berstatus "Menunggu pembayaran". Pembeli mengira pembayarannya gagal dan membayar lagi.
+_Lag_ kecil pun cukup untuk membingungkan pengguna. Seorang pembeli membayar pesanan, lalu langsung diarahkan ke halaman "Pesanan Saya". Halaman itu membaca dari _follower_ yang tertinggal 200 ms, sehingga pesanan masih berstatus "Menunggu pembayaran". Pembeli mengira pembayarannya gagal dan membayar lagi.
 
 Masalah ini disebut pelanggaran _read-your-writes_: pengguna tidak melihat tulisannya sendiri. #bab(10) membahas model konsistensi ini. Ada tiga cara umum mengatasinya.
 
@@ -71,23 +71,23 @@ Masalah ini disebut pelanggaran _read-your-writes_: pengguna tidak melihat tulis
 
 Lumbung memakai cara pertama dan ketiga. Cara kedua paling tepat, tetapi butuh dukungan di lapisan akses data yang belum mereka punya.
 
-Replikasi asinkron punya akibat lain. Jika _leader_ mati sebelum log terkirim, beberapa tulisan terakhir hilang saat _follower_ dinaikkan menjadi _leader_ baru. Untuk basis data Pembayaran, Lumbung memakai satu _follower_ sinkron: _leader_ menunggu konfirmasi dari _follower_ itu sebelum menjawab. Latensi tulis naik sekitar 2 ms. Sebagai gantinya, tidak ada transaksi pembayaran yang hilang saat _failover_.
+Replikasi asinkron punya akibat lain. Jika _leader_ mati sebelum log terkirim, beberapa tulisan terakhir hilang saat _follower_ dinaikkan menjadi _leader_ baru. Proses pengambilalihan ini disebut _failover_. Untuk basis data Pembayaran, Lumbung memakai satu _follower_ sinkron: _leader_ menunggu konfirmasi dari _follower_ itu sebelum menjawab. Latensi tulis naik sekitar 2 ms. Sebagai gantinya, tidak ada transaksi pembayaran yang hilang saat _failover_.
 
 == Sharding: memecah data ke beberapa mesin
 
-Replika membagi beban baca, tetapi semua tulisan tetap masuk ke satu _leader_. Saat satu mesin tidak lagi sanggup menampung tulisan atau ukuran data, data itu harus dipecah. Memecah data ke beberapa mesin disebut partisi atau _sharding_. Setiap bagiannya disebut _shard_.
+Replika membagi beban baca, tetapi semua tulisan tetap masuk ke satu _leader_. Saat satu mesin tidak lagi sanggup menampung tulisan atau ukuran data, data itu harus dipecah. Memecah data ke beberapa mesin disebut _sharding_. Setiap bagiannya disebut _shard_.
 
 Keputusan pertama adalah kunci _shard_: kolom yang menentukan sebuah baris masuk ke _shard_ mana. Ada dua cara utama memetakannya.
 
 - Berdasarkan rentang. Pemasok dengan id 1–3.000 masuk ke _shard_ A, 3.001–6.000 ke _shard_ B, dan seterusnya. Kueri rentang menjadi efisien. Namun pemasok baru selalu masuk ke _shard_ terakhir, sehingga _shard_ itu menanggung beban paling berat.
-- Berdasarkan hash. Hitung hash dari kunci, lalu petakan hasilnya ke _shard_. Beban tersebar lebih rata, tetapi kueri rentang harus bertanya ke semua _shard_.
+- Berdasarkan _hash_. Hitung _hash_ dari kunci, lalu petakan hasilnya ke _shard_. Beban tersebar lebih rata, tetapi kueri rentang harus bertanya ke semua _shard_.
 
-Lumbung belum memecah basis data Pesanan. Sebanyak 120.000 pesanan per hari masih nyaman untuk satu PostgreSQL besar. Tabel pesanan memakai partisi per bulan di dalam satu basis data. Kueri yang menyebut rentang tanggal hanya membaca partisi yang relevan, dan data yang berumur lebih dari dua tahun cukup dipindahkan per partisi ke arsip. Pada 2025, tim Pesanan membuat rancangan _sharding_ untuk proyeksi 2027. @gbr-12-sharding menunjukkan rancangan itu, termasuk masalah yang mereka temukan saat menguji data Panen Raya.
+Lumbung belum memecah basis data Pesanan. Sebanyak 120.000 pesanan per hari masih nyaman untuk satu PostgreSQL besar. Tabel pesanan memang dipecah per bulan, tetapi lewat partisi tabel PostgreSQL di dalam satu basis data. Kueri yang menyebut rentang tanggal hanya membaca partisi yang relevan, dan data yang berumur lebih dari dua tahun cukup dipindahkan per partisi ke arsip. Pada 2025, tim Pesanan membuat rancangan _sharding_ untuk proyeksi 2027. @gbr-12-sharding menunjukkan rancangan itu, termasuk masalah yang mereka temukan saat menguji data Panen Raya.
 
 #gambar(
   arsitektur(
     spacing: (6mm, 9mm),
-    svc((1.5, 0), [Service Pesanan]),
+    svc((1.5, 0), [_Service_ Pesanan]),
     kotak((1.5, 1), [Peta partisi], ket: [`hash(pemasok_id)` → 256 partisi]),
     store((0, 2), [_Shard_ 0], ket: [partisi 0–63]),
     store((1, 2), [_Shard_ 1], ket: [partisi 64–127]),
@@ -101,11 +101,11 @@ Lumbung belum memecah basis data Pesanan. Sebanyak 120.000 pesanan per hari masi
     edge((1.5, 1), (3, 2), "-|>"),
     edge((2, 2), (2, 3), "--"),
   ),
-  [Rancangan _sharding_ pesanan berdasarkan hash `pemasok_id`. Kunci dipetakan ke 256 partisi tetap, lalu partisi dibagi ke _shard_. Hash membagi kunci secara rata, tetapi tidak membagi beban secara rata.],
+  [Rancangan _sharding_ pesanan berdasarkan _hash_ `pemasok_id`. Kunci dipetakan ke 256 partisi tetap, lalu partisi dibagi ke _shard_. _Hash_ membagi kunci secara rata, tetapi tidak membagi beban secara rata.],
   label: <gbr-12-sharding>,
 )
 
-Masalah yang mereka temukan disebut _hot key_ atau kunci panas. Hash menyebarkan pemasok secara rata ke semua _shard_. Namun saat Panen Raya, satu koperasi beras besar menerima 9% dari semua pesanan, dan semua pesanannya jatuh ke _shard_ yang sama. _Shard_ itu menanggung beban hampir dua kali lipat _shard_ lain. Solusinya biasanya khusus untuk kunci itu. Kunci panas bisa dipecah dengan akhiran, misalnya `812-0` sampai `812-7`, atau dipindahkan ke _shard_ sendiri.
+Masalah yang mereka temukan disebut _hot key_ atau kunci panas. _Hash_ menyebarkan pemasok secara rata ke semua _shard_. Namun saat Panen Raya, satu koperasi beras besar menerima 9% dari semua pesanan, dan semua pesanannya jatuh ke _shard_ yang sama. _Shard_ itu menanggung sekitar 1,4 kali beban _shard_ lain. Solusinya biasanya khusus untuk kunci itu. Kunci panas bisa dipecah dengan akhiran: jika `pemasok_id` koperasi itu 812, pesanannya disebar ke kunci `812-0` sampai `812-7`. Pilihan lain, kunci itu dipindahkan ke _shard_ sendiri.
 
 Masalah terakhir adalah menambah _shard_. Dengan rumus sederhana `hash(kunci) % N`, mengubah N dari 4 menjadi 5 memindahkan sekitar 80% data. Karena itu rancangan Lumbung memakai 256 partisi yang jumlahnya tetap, lalu membagi partisi itu ke mesin. Menambah mesin cukup dengan memindahkan beberapa partisi utuh, bukan menghitung ulang semua kunci. Kafka dan Elasticsearch memakai ide yang mirip. Martin Kleppmann membahas variasi lainnya secara rinci.#footnote[Martin Kleppmann, _Designing Data-Intensive Applications_, O'Reilly, 2017, Bab 5 (replikasi) dan Bab 6 (partisi).]
 
@@ -127,18 +127,18 @@ Ada juga _write-behind_: aplikasi hanya menulis ke _cache_, lalu _cache_ menyali
 
 Bagian tersulit dari _cache_ adalah memutuskan kapan salinan sudah tidak berlaku. Ada dua alat untuk itu. TTL (_time to live_) membuat salinan kedaluwarsa sendiri setelah waktu tertentu. Invalidasi aktif menghapus salinan saat data aslinya berubah.
 
-Lumbung memakai keduanya. Saat harga produk berubah, service Katalog menghapus kunci _cache_ produk itu. TTL 5 menit tetap dipasang sebagai jaring pengaman. Jika penghapusan gagal, data basi paling lama bertahan 5 menit. Urutannya penting: tulis ke basis data dulu, baru hapus _cache_. Jika urutannya dibalik, permintaan lain bisa mengisi _cache_ dengan data lama di antara kedua langkah. Urutan yang benar pun masih punya celah kecil saat pembaca dan penulis berpapasan. TTL menutup celah itu.
+Lumbung memakai keduanya. Saat harga produk berubah, _service_ Katalog menghapus kunci _cache_ produk itu. TTL 5 menit tetap dipasang sebagai jaring pengaman. Jika penghapusan gagal, data basi paling lama bertahan 5 menit. Urutannya penting: tulis ke basis data dulu, baru hapus _cache_. Jika urutannya dibalik, permintaan lain bisa mengisi _cache_ dengan data lama di antara kedua langkah. Urutan yang benar pun masih punya celah kecil saat pembaca dan penulis berpapasan. TTL menutup celah itu.
 
-Tidak semua bacaan boleh memakai _cache_. Harga di halaman produk boleh basi 5 menit. Harga saat checkout tidak boleh, sehingga checkout selalu menanyakan harga langsung ke service Katalog. Keputusan "data ini boleh basi berapa lama" adalah keputusan bisnis. Tulis jawabannya untuk setiap jenis data sebelum memasang _cache_.
+Tidak semua bacaan boleh memakai _cache_. Harga di halaman produk boleh basi 5 menit. Harga saat checkout tidak boleh, sehingga checkout selalu menanyakan harga langsung ke _service_ Katalog. Keputusan "data ini boleh basi berapa lama" adalah keputusan bisnis. Tulis jawabannya untuk setiap jenis data sebelum memasang _cache_.
 
 === Cache stampede
 
-_Cache_ justru bisa menjadi sumber masalah saat ia bekerja terlalu baik. Jika satu kunci yang populer kedaluwarsa, ratusan permintaan _miss_ di detik yang sama. Semuanya membaca ke basis data untuk data yang sama. Fenomena ini disebut _cache stampede_.
+_Cache_ yang bekerja baik punya efek samping: basis data hanya disiapkan untuk sebagian kecil beban. Jika satu kunci yang populer kedaluwarsa, ratusan permintaan _miss_ di detik yang sama. Semuanya membaca ke basis data untuk data yang sama. Fenomena ini disebut _cache stampede_.
 
 #insiden(judul: [Ribuan kunci kedaluwarsa pada detik yang sama])[
   Menjelang Panen Raya 2024, tim Katalog memanaskan _cache_ untuk 3.000 produk promo pukul 19.55, lima menit sebelum promo dibuka. Semua kunci diberi TTL yang sama, 5 menit. Pukul 20.00, tepat saat lalu lintas melonjak, semua kunci itu kedaluwarsa bersamaan.
 
-  Dalam dua detik, basis data Katalog menerima sekitar 40.000 kueri. Koneksi habis, dan halaman produk menampilkan error selama empat menit. Perbaikannya ada dua: TTL diberi variasi acak, dan hanya satu proses yang boleh mengisi ulang satu kunci. Tim juga menambahkan aturan bahwa pemanasan _cache_ selesai minimal 30 menit sebelum promo, dengan TTL yang lebih panjang dari durasi promo.
+  Dalam dua detik, basis data Katalog menerima sekitar 40.000 kueri. Koneksi habis, dan halaman produk menampilkan _error_ selama empat menit. Perbaikannya ada dua: TTL diberi variasi acak, dan hanya satu proses yang boleh mengisi ulang satu kunci. Tim juga menambahkan aturan bahwa pemanasan _cache_ selesai minimal 30 menit sebelum promo, dengan TTL yang lebih panjang dari durasi promo.
 ]
 
 @kode-12-cache menerapkan kedua perbaikan itu dengan redis-py. Variasi acak, atau _jitter_, membuat kunci kedaluwarsa pada waktu yang berbeda-beda. Kunci pengisi memakai perintah `SET` dengan opsi `nx` (hanya berhasil jika kunci belum ada), sehingga hanya satu proses yang membaca ke basis data. Proses lain menunggu sebentar, lalu membaca hasilnya dari _cache_.
@@ -181,15 +181,15 @@ _Cache_ justru bisa menjadi sumber masalah saat ia bekerja terlalu baik. Jika sa
   placement: auto,
 ) <kode-12-cache>
 
-Ada dua detail kecil di kode itu. Kunci pengisi punya TTL 10 detik, sehingga proses yang mati di tengah jalan tidak mengunci selamanya. Lalu, jika menunggu terlalu lama, fungsi menyerah dan membaca langsung ke basis data. Lebih baik satu permintaan lambat daripada pengguna menunggu tanpa batas. Versi produksi Lumbung juga menyimpan token acak di kunci pengisi dan hanya menghapusnya jika tokennya masih sama.
+Kode itu juga menjaga dua kemungkinan buruk. Kunci pengisi punya TTL 10 detik, sehingga proses yang mati di tengah jalan tidak mengunci selamanya. Lalu, jika menunggu terlalu lama, fungsi menyerah dan membaca langsung ke basis data. Lebih baik satu permintaan lambat daripada pengguna menunggu tanpa batas. Versi produksi Lumbung juga menyimpan token acak di kunci pengisi dan hanya menghapusnya jika tokennya masih sama.
 
 == Transactional Outbox
 
-Setelah Pembayaran dipisah pada 2024, service Pesanan harus melakukan dua hal saat pesanan dibuat. Ia menyimpan pesanan ke basis datanya, lalu mengirim _event_ `PesananDibuat` ke Kafka. Kode pertamanya terlihat wajar: simpan, _commit_, lalu kirim _event_.
+Setelah Pembayaran dipisah pada 2024, _service_ Pesanan harus melakukan dua hal saat pesanan dibuat. Ia menyimpan pesanan ke basis datanya, lalu mengirim _event_ `PesananDibuat` ke Kafka. Kode pertamanya terlihat wajar: simpan, _commit_, lalu kirim _event_.
 
 Kode itu punya celah. Jika proses mati setelah _commit_ tetapi sebelum _event_ terkirim, pesanan tersimpan tanpa _event_. Pembayaran tidak pernah tahu ada tagihan. Jika urutannya dibalik, _event_ bisa terkirim untuk pesanan yang akhirnya gagal disimpan. Masalah ini disebut _dual write_: menulis ke dua sistem yang tidak berbagi transaksi. Di Lumbung, sekitar 40 pesanan per minggu tersangkut karena celah ini. Sebagian besar terjadi saat _deployment_ mematikan pod di tengah permintaan.
 
-Pola Transactional Outbox menutup celah itu.#footnote[Chris Richardson, _Microservices Patterns_, Manning, 2018. Buku ini juga membahas Saga secara rinci.] Service tidak mengirim _event_ langsung ke Kafka. Ia menulis _event_ ke tabel `outbox` di basis data yang sama, dalam transaksi yang sama dengan pesanan. Keduanya tersimpan bersama atau gagal bersama. Proses terpisah yang disebut _relay_ membaca tabel `outbox` lalu mengirim isinya ke Kafka. @gbr-12-outbox menunjukkan alurnya.
+Pola Transactional Outbox menutup celah itu.#footnote[Chris Richardson, _Microservices Patterns_, Manning, 2018. Buku ini juga membahas Saga secara rinci.] _Service_ tidak mengirim _event_ langsung ke Kafka. Ia menulis _event_ ke tabel `outbox` di basis data yang sama, dalam transaksi yang sama dengan pesanan. Keduanya tersimpan bersama atau gagal bersama. Proses terpisah yang disebut _relay_ membaca tabel `outbox` lalu mengirim isinya ke Kafka. @gbr-12-outbox menunjukkan alurnya.
 
 #gambar(
   arsitektur(
@@ -197,7 +197,7 @@ Pola Transactional Outbox menutup celah itu.#footnote[Chris Richardson, _Microse
     store((0, 0.9), [`pesanan`]),
     store((1, 0.9), [`outbox`]),
     zona(((0, 0.9), (1, 0.9)), [Satu transaksi PostgreSQL], warna-garis: rgb("#b8661a")),
-    svc((0.5, 2.2), [Service Pesanan]),
+    svc((0.5, 2.2), [_Service_ Pesanan]),
     svc((2, 0.9), [_Relay_], ket: [_polling_ atau CDC]),
     antrean((3, 0.9), [Kafka], ket: [`pesanan.v1`]),
     svc((3, -0.2), [Pembayaran]),
@@ -213,7 +213,7 @@ Pola Transactional Outbox menutup celah itu.#footnote[Chris Richardson, _Microse
   label: <gbr-12-outbox>,
 )
 
-@kode-12-outbox menunjukkan kedua sisinya. Fungsi `buat_pesanan` menulis pesanan dan baris `outbox` di dalam satu blok transaksi. Fungsi `jalankan_relay` mengambil baris yang belum terkirim, mengirimnya, lalu menandainya terkirim.
+@kode-12-outbox menunjukkan kedua sisinya. Fungsi `buat_pesanan` menulis pesanan dan baris `outbox` di dalam satu blok transaksi. Fungsi `jalankan_relay` memakai cara paling sederhana, yaitu _polling_: mengambil baris yang belum terkirim, mengirimnya, lalu menandainya terkirim. Cara lain, CDC, dibahas di akhir bab.
 
 #figure(
   ```python
@@ -266,13 +266,13 @@ Outbox menjamin satu _service_ tidak kehilangan _event_. Namun checkout Lumbung 
 
 Saga adalah cara menjalankan proses bisnis panjang sebagai rangkaian transaksi lokal. Setiap langkah melakukan _commit_ di _service_-nya sendiri. Jika satu langkah gagal, langkah sebelumnya tidak bisa di-_rollback_ karena sudah di-_commit_. Sebagai gantinya, setiap langkah punya kompensasi, yaitu aksi yang membatalkan efek bisnisnya. Pembayaran dikompensasi dengan pengembalian dana. Pengurangan stok dikompensasi dengan mengembalikan stok. Ide ini berasal dari makalah Hector Garcia-Molina dan Kenneth Salem tentang transaksi yang berjalan lama.#footnote[Hector Garcia-Molina dan Kenneth Salem, "Sagas", _Proceedings of the ACM SIGMOD International Conference on Management of Data_, 1987.]
 
-Kompensasi berbeda dari _rollback_. Pengembalian dana tetap tercatat di mutasi rekening pembeli. Notifikasi "pembayaran berhasil" mungkin sudah terkirim. Saga memberi konsistensi akhir dengan jejak yang terlihat, bukan atomisitas. Karena itu, produk dan tim Dukungan Pelanggan perlu tahu seperti apa pesanan yang "dibatalkan oleh sistem".
+Kompensasi berbeda dari _rollback_. Pengembalian dana tetap tercatat di mutasi rekening pembeli. Notifikasi "pembayaran berhasil" mungkin sudah terkirim. Saga memberi konsistensi _eventual_ (#bab(10)) dengan jejak yang terlihat, bukan atomisitas. Karena itu, tim produk dan tim Dukungan Pelanggan perlu tahu seperti apa pesanan yang "dibatalkan oleh sistem".
 
 === Koreografi atau orkestrasi
 
 Ada dua cara mengatur langkah-langkah saga. Pada koreografi, tidak ada pengatur pusat. Setiap _service_ bereaksi pada _event_ dari _service_ lain. Pembayaran mendengar `PesananDibuat` lalu menerbitkan `PembayaranBerhasil`, yang didengar Katalog, dan seterusnya. Pada orkestrasi, satu komponen yang disebut orkestrator memegang alurnya. Ia memberi perintah ke setiap _service_, menunggu jawabannya, lalu memutuskan langkah berikutnya atau kompensasinya.
 
-Lumbung memulai dengan koreografi pada 2024 karena terasa lebih sederhana. Empat bulan kemudian, tidak ada yang bisa menjawab "pesanan ini sedang di langkah mana?" tanpa membaca log empat _service_. Menambah pemeriksaan kecurangan berarti mengubah tiga _service_. Lumbung lalu pindah ke orkestrasi. Orkestrator checkout tinggal di service Pesanan dan menyimpan status setiap saga di tabelnya sendiri. @gbr-12-saga menunjukkan alurnya saat pengiriman gagal.
+Lumbung memulai dengan koreografi pada 2024 karena terasa lebih sederhana. Empat bulan kemudian, tidak ada yang bisa menjawab "pesanan ini sedang di langkah mana?" tanpa membaca log empat _service_. Menambah pemeriksaan kecurangan berarti mengubah tiga _service_. Lumbung lalu pindah ke orkestrasi. Orkestrator checkout tinggal di _service_ Pesanan dan menyimpan status setiap saga di tabelnya sendiri. @gbr-12-saga menunjukkan alurnya saat pengiriman gagal.
 
 #gambar(
   urutan(
@@ -313,7 +313,7 @@ Basis data produksi Lumbung dirancang untuk OLTP (_online transaction processing
 
 Kedua beban ini butuh bentuk penyimpanan yang berbeda. OLTP cocok dengan penyimpanan per baris. OLAP cocok dengan penyimpanan per kolom, karena kueri hanya membaca beberapa kolom dari tabel yang lebar. Kolom yang isinya mirip juga bisa dikompresi dengan sangat baik. Contoh gudang data kolumnar adalah BigQuery, Snowflake, Redshift, dan ClickHouse.
 
-Insiden Panen Raya 2023 di awal bab terjadi karena dasbor bisnis membaca basis data produksi. Kueri analitik menghabiskan CPU dan memori yang dibutuhkan checkout. Memindahkan dasbor ke replika juga bukan jawaban penuh. Kueri panjang di replika bisa membuat replika tertinggal, atau dibatalkan oleh replika itu sendiri. Skema produksi juga tidak dirancang untuk analisis.
+Pada Panen Raya 2023 di awal bab, seperempat beban basis data produksi berasal dari dasbor bisnis. Kueri analitik menghabiskan CPU dan memori yang dibutuhkan checkout. Memindahkan dasbor ke replika juga bukan jawaban penuh. Kueri panjang di replika bisa membuat replika tertinggal, atau dibatalkan oleh replika itu sendiri. Skema produksi juga tidak dirancang untuk analisis.
 
 Sejak 2024, data Lumbung mengalir ke gudang data dengan jeda sekitar lima menit. Tim bisnis bebas menulis kueri seberat apa pun di sana, dan basis data produksi hanya melayani aplikasi. Jalur alirannya memakai _Change Data Capture_ (CDC).
 
@@ -324,9 +324,9 @@ Kelemahan CDC adalah bentuk _event_-nya. Yang dialirkan adalah baris tabel, buka
 Karena itu Lumbung memakai satu aturan. CDC dari tabel internal hanya boleh dipakai oleh tim pemilik tabel dan oleh gudang data, yang punya lapisan transformasi sendiri. _Service_ lain membaca _event_ bisnis dari tabel `outbox`. Debezium bisa menjadi _relay_ untuk tabel itu, sehingga Outbox dan CDC bekerja bersama: aplikasi menulis _event_ yang bermakna, dan CDC mengantarnya tanpa _polling_.
 
 #ai-corner(judul: [Indeks vektor juga sebuah salinan data])[
-  Pencarian semantik Lumbung ("bumbu rendang untuk 10 orang") menyimpan _embedding_ deskripsi produk di pgvector. Indeks ini adalah salinan data Katalog, sama seperti _cache_ atau indeks OpenSearch. Semua masalah salinan berlaku: bisa basi, bisa tertinggal, dan bisa menyimpan produk yang sudah dihapus.
+  Pencarian semantik Lumbung ("bumbu rendang untuk 10 orang") menyimpan _embedding_ deskripsi produk, yaitu deretan angka yang mewakili makna teks, di pgvector. Indeks ini adalah salinan data Katalog, sama seperti _cache_ atau indeks OpenSearch. Semua masalah salinan berlaku: isinya bisa basi dan masih menyimpan produk yang sudah dihapus.
 
-  Lumbung mengisinya lewat CDC. _Worker_ membaca perubahan tabel produk, membuat _embedding_ baru, lalu menulisnya ke pgvector. Ada tiga keputusan yang membuat jalur ini murah dan benar. Pertama, _embedding_ hanya dihitung ulang jika teksnya berubah. Stok dan harga berubah sekitar 500.000 kali per hari, sementara nama dan deskripsi hanya berubah sekitar 15.000 kali. Setiap baris menyimpan hash dari teks yang di-_embed_, dan _worker_ melewati perubahan yang hash-nya sama. Kedua, _event_ DELETE ikut diproses, sehingga produk yang dihapus tidak muncul lagi di pencarian. Ketiga, setiap baris menyimpan versi model _embedding_. Saat model diganti, Lumbung mengisi kolom baru di latar belakang untuk 600.000 produk, lalu memindahkan pencarian ke kolom itu setelah selesai. #bab(19) membahas _pipeline_ ingestion secara lengkap.
+  Lumbung mengisinya lewat CDC. _Worker_ membaca perubahan tabel produk, membuat _embedding_ baru, lalu menulisnya ke pgvector. Ada tiga keputusan yang membuat jalur ini murah dan benar. Pertama, _embedding_ hanya dihitung ulang jika teksnya berubah. Stok dan harga berubah sekitar 500.000 kali per hari, sementara nama dan deskripsi hanya berubah sekitar 15.000 kali. Setiap baris menyimpan _hash_ dari teks yang di-_embed_, dan _worker_ melewati perubahan yang _hash_-nya sama. Kedua, _event_ DELETE ikut diproses, sehingga produk yang dihapus tidak muncul lagi di pencarian. Ketiga, setiap baris menyimpan versi model _embedding_. Saat model diganti, Lumbung mengisi kolom baru di latar belakang untuk 600.000 produk, lalu memindahkan pencarian ke kolom itu setelah selesai. #bab(19) membahas _pipeline ingestion_ secara lengkap.
 ]
 
 #daftar-periksa(

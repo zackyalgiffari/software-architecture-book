@@ -10,21 +10,21 @@ Sore harinya, keluhan mulai masuk. Halaman lacak pesanan di aplikasi Android ver
 
 Tidak ada yang menulis kode buruk di cerita ini. Masalahnya ada di kontrak. Tim Pengiriman menganggap API itu milik mereka sendiri. Bagi tim Mobile, API itu janji yang tidak boleh berubah diam-diam. Begitu sistem terdiri atas beberapa _service_, cara bagian-bagiannya berbicara dan janji yang mereka buat satu sama lain menjadi keputusan arsitektur.
 
-Setelah bab ini, Anda akan bisa memilih antara komunikasi sinkron dan asinkron, merancang REST API yang bisa berubah tanpa merusak klien, dan menimbang REST, gRPC, serta GraphQL. Anda juga akan bisa membuat webhook yang aman dikirim ulang dan menempatkan API gateway serta Backend for Frontend di tempat yang tepat.
+Setelah bab ini, Anda akan bisa memilih antara komunikasi sinkron dan asinkron, merancang REST API yang bisa berubah tanpa merusak klien, dan menimbang REST, gRPC, serta GraphQL. Anda juga akan bisa membuat _webhook_ yang aman dikirim ulang dan menempatkan API gateway serta Backend for Frontend di tempat yang tepat.
 
 == Sinkron atau asinkron
 
 Pertanyaan pertama dalam setiap komunikasi antar-_service_ adalah apakah pemanggil menunggu jawaban. Pada komunikasi sinkron, pemanggil mengirim permintaan lalu berhenti sampai jawabannya datang. Pada komunikasi asinkron, pemanggil menitipkan pesan lalu melanjutkan pekerjaannya. Penerima memproses pesan itu nanti, bisa sedetik kemudian, bisa sepuluh menit kemudian.
 
-Komunikasi sinkron lebih mudah dipahami. Alurnya terlihat di satu tempat, dan error langsung kembali ke pemanggil. Harganya adalah _coupling_ waktu: pemanggil hanya bisa bekerja jika penerima sedang hidup dan cepat. Misalkan checkout memanggil lima _service_ secara berurutan dan masing-masing tersedia 99,9% waktu. Ketersediaan gabungannya paling tinggi sekitar 99,5%, atau hampir empat jam gangguan per bulan. Latensinya juga ikut dijumlahkan.
+Komunikasi sinkron lebih mudah dipahami. Alurnya terlihat di satu tempat, dan _error_ langsung kembali ke pemanggil. Harganya adalah _coupling_ waktu: pemanggil hanya bisa bekerja jika penerima sedang hidup dan cepat. Misalkan checkout memanggil lima _service_ secara berurutan dan masing-masing tersedia 99,9% waktu. Ketersediaan gabungannya paling tinggi sekitar 99,5%, atau hampir empat jam gangguan per bulan. Latensinya juga ikut dijumlahkan.
 
-Komunikasi asinkron memutus ikatan waktu itu. Service Notifikasi boleh mati sepuluh menit tanpa mengganggu checkout, karena _event_ `PesananDibayar` menunggu di Kafka sampai Notifikasi hidup lagi. Harganya, alur menjadi tersebar dan hasilnya tidak langsung terlihat. Anda juga harus mengurus pesan yang datang dua kali atau terlambat (#bab(8)).
+Komunikasi asinkron memutus ikatan waktu itu. _Service_ Notifikasi boleh mati sepuluh menit tanpa mengganggu checkout, karena _event_ `PesananDibayar` menunggu di Kafka sampai Notifikasi hidup lagi. Harganya, alur menjadi tersebar dan hasilnya tidak langsung terlihat. Anda juga harus mengurus pesan yang datang dua kali atau terlambat (#bab(8)).
 
 Lumbung memakai aturan yang sederhana. Jika pemanggil butuh jawaban untuk melanjutkan langkahnya, pakai sinkron. Checkout harus tahu stok tersedia sebelum menagih pembayaran. Jika pemanggil hanya memberi tahu bahwa sesuatu sudah terjadi, pakai asinkron. Checkout tidak perlu menunggu email konfirmasi terkirim.
 
 === Antrean dan pub/sub
 
-Komunikasi asinkron sendiri punya dua bentuk. Pada antrean, setiap pesan diproses oleh tepat satu konsumen. Bentuk ini cocok untuk membagi pekerjaan, misalnya 40 _worker_ yang bergantian membuat gambar mini produk. Pada pub/sub, setiap pelanggan topik menerima salinan pesannya sendiri. Bentuk ini cocok untuk _event_: `PesananDibuat` dibaca oleh Notifikasi, Promo, dan gudang data secara terpisah. Kafka mendukung keduanya lewat _consumer group_, yang dibahas di #bab(8).
+Komunikasi asinkron sendiri punya dua bentuk. Pada antrean, setiap pesan diproses oleh tepat satu konsumen. Bentuk ini cocok untuk membagi pekerjaan, misalnya 40 _worker_ yang bergantian membuat gambar mini produk. Pada pub/sub (_publish-subscribe_), setiap penerima yang berlangganan sebuah topik mendapat salinan pesannya sendiri. Bentuk ini cocok untuk _event_: `PesananDibuat` dibaca oleh Notifikasi, Promo, dan gudang data secara terpisah. Kafka mendukung keduanya lewat _consumer group_, yang dibahas di #bab(8).
 
 == Merancang REST API
 
@@ -32,7 +32,7 @@ REST adalah gaya arsitektur yang dirumuskan Roy Fielding dalam disertasinya.#foo
 
 _Resource_ adalah benda yang dikelola API, ditulis sebagai kata benda: `/pesanan`, `/pesanan/{id}`, `/pemasok/{id}/produk`. Aksi diungkapkan lewat metode HTTP, bukan lewat nama URL. Pesanan baru dibuat dengan `POST /pesanan`, bukan `POST /buatPesanan`. Untuk aksi yang tidak cocok dengan pola baca-tulis biasa, Lumbung memakai _sub-resource_. Membatalkan pesanan ditulis `POST /pesanan/{id}/pembatalan`. Pembatalan diperlakukan sebagai benda baru, lengkap dengan alasan dan waktunya.
 
-Metode HTTP membawa janji yang dipakai oleh klien, _proxy_, dan pustaka _retry_.#footnote[R. Fielding, M. Nottingham, dan J. Reschke (ed.), RFC 9110, "HTTP Semantics", IETF, Juni 2022.] @tbl-11-metode merangkumnya. "Aman" berarti tidak mengubah data. Idempoten berarti mengirim permintaan yang sama dua kali memberi hasil yang sama dengan mengirimnya sekali.
+Metode HTTP membawa janji yang dipakai oleh klien, _proxy_, dan pustaka _retry_.#footnote[R. Fielding, M. Nottingham, dan J. Reschke (ed.), RFC 9110, "HTTP Semantics", IETF, Juni 2022.] @tbl-11-metode merangkumnya. "Aman" berarti tidak mengubah data. Idempoten berarti mengirim permintaan yang sama dua kali memberi efek yang sama di server dengan mengirimnya sekali (#bab(10)).
 
 #figure(
   table(
@@ -41,27 +41,27 @@ Metode HTTP membawa janji yang dipakai oleh klien, _proxy_, dan pustaka _retry_.
     [`GET`], [Ya], [Ya], [Membaca _resource_. Boleh di-_cache_ dan diulang kapan saja.],
     [`POST`], [Tidak], [Tidak], [Membuat pesanan, memicu proses. Wajib membawa `Idempotency-Key` (#bab(10)).],
     [`PUT`], [Tidak], [Ya], [Mengganti seluruh isi, misalnya alamat kirim tersimpan.],
-    [`PATCH`], [Tidak], [Tidak], [Mengubah sebagian field, misalnya jumlah item di keranjang.],
+    [`PATCH`], [Tidak], [Tidak], [Mengubah sebagian _field_, misalnya jumlah item di keranjang.],
     [`DELETE`], [Tidak], [Ya], [Menghapus, misalnya produk dari daftar favorit.],
   ),
   caption: [Janji setiap metode HTTP.],
 ) <tbl-11-metode>
 
-Janji yang paling sering dilanggar adalah `GET` yang mengubah data. Jika `GET /keranjang/kosongkan` benar-benar mengosongkan keranjang, fitur _prefetch_ di browser bisa menghapus keranjang pengguna tanpa sengaja. Pustaka _retry_ juga akan mengulang `GET` tanpa ragu, karena mengira permintaan itu aman.
+Janji yang paling sering dilanggar adalah `GET` yang mengubah data. Jika `GET /keranjang/kosongkan` benar-benar mengosongkan keranjang, fitur _prefetch_ di _browser_ bisa menghapus keranjang pengguna tanpa sengaja. Pustaka _retry_ juga akan mengulang `GET` tanpa ragu, karena mengira permintaan itu aman.
 
 === Kode status yang jujur
 
-Kode status memberi tahu klien apa yang harus dilakukan selanjutnya. Kelompok 4xx berarti kesalahan ada di permintaan, sehingga mengulang permintaan yang sama tidak akan menolong. Kelompok 5xx berarti kesalahan ada di server, sehingga mengulang nanti mungkin berhasil. Perbedaan ini menentukan perilaku _retry_ di seluruh sistem (#bab(13)).
+Kode status memberi tahu klien apa yang harus dilakukan selanjutnya. Kelompok 4xx berarti kesalahan ada di permintaan, sehingga mengulang permintaan yang sama umumnya tidak menolong. Kelompok 5xx berarti kesalahan ada di server, sehingga mengulang nanti mungkin berhasil. Perbedaan ini menentukan perilaku _retry_ di seluruh sistem (#bab(13)).
 
-Beberapa kode yang sering dipakai Lumbung adalah `201` untuk pesanan baru dan `202` untuk pekerjaan yang diproses nanti, misalnya impor katalog pemasok. Kode `409` dipakai saat stok sudah habis ketika dibayar. Kode `422` dipakai untuk data yang bentuknya benar tetapi isinya tidak masuk akal. Kode `429` dikirim saat klien melewati batas laju.
+Beberapa kode yang sering dipakai Lumbung adalah `201` untuk pesanan baru dan `202` untuk pekerjaan yang diproses nanti, misalnya impor katalog pemasok. Kode `409` dipakai saat stok sudah habis ketika dibayar. Kode `422` dipakai untuk data yang bentuknya benar tetapi isinya tidak masuk akal. Kode `429` dikirim saat klien melewati batas laju. Kode ini pengecualian di kelompok 4xx: klien boleh mencoba lagi setelah jeda yang disebut di _header_ `Retry-After`.
 
-Kesalahan yang paling merusak adalah membalas `200 OK` dengan `{"sukses": false}` di dalam isi respons. Klien, _proxy_, dan dasbor metrik akan menghitungnya sebagai keberhasilan. Lumbung pernah punya _endpoint_ seperti ini di modul Promo. Dasbor menunjukkan tingkat error 0% selama dua hari, padahal 30% klaim voucher gagal.
+Kesalahan yang paling merusak adalah membalas `200 OK` dengan `{"sukses": false}` di dalam isi respons. Klien, _proxy_, dan dasbor metrik akan menghitungnya sebagai keberhasilan. Lumbung pernah punya _endpoint_ seperti ini di modul Promo. Dasbor menunjukkan tingkat _error_ 0% selama dua hari, padahal 30% klaim voucher gagal.
 
 === Satu format error untuk semua service
 
-Dulu setiap tim di Lumbung punya format error sendiri. Katalog mengembalikan `{"error": "..."}`, Pembayaran memakai `{"code": 4012, "msg": "..."}`, dan Pesanan memakai format bawaan FastAPI. Aplikasi mobile akhirnya punya tiga cara membaca error.
+Dulu setiap tim di Lumbung punya format _error_ sendiri. Katalog mengembalikan `{"error": "..."}`, Pembayaran memakai `{"code": 4012, "msg": "..."}`, dan Pesanan memakai format bawaan FastAPI. Aplikasi mobile akhirnya punya tiga cara membaca _error_.
 
-RFC 9457 memberi satu format standar yang disebut _Problem Details_.#footnote[M. Nottingham, E. Wilde, dan S. Dalal, RFC 9457, "Problem Details for HTTP APIs", IETF, Juli 2023. RFC ini menggantikan RFC 7807.] Respons error memakai tipe media `application/problem+json` dan berisi beberapa anggota baku: `type`, `title`, `status`, `detail`, dan `instance`. Anda boleh menambah anggota sendiri. Lumbung menambahkan `kode` yang stabil untuk dibaca mesin dan `trace_id` untuk mempermudah _debugging_ (#bab(15)). @kode-11-problem menunjukkan penerapannya di FastAPI.
+RFC 9457 memberi satu format standar yang disebut _Problem Details_.#footnote[M. Nottingham, E. Wilde, dan S. Dalal, RFC 9457, "Problem Details for HTTP APIs", IETF, Juli 2023. RFC ini menggantikan RFC 7807.] Respons _error_ memakai tipe media `application/problem+json` dan berisi beberapa anggota baku: `type`, `title`, `status`, `detail`, dan `instance`. Anda boleh menambah anggota sendiri. Lumbung menambahkan `kode` yang stabil untuk dibaca mesin dan `trace_id` untuk mempermudah _debugging_ (#bab(15)). @kode-11-problem menunjukkan penerapannya di FastAPI.
 
 #figure(
   ```python
@@ -109,11 +109,11 @@ RFC 9457 memberi satu format standar yang disebut _Problem Details_.#footnote[M.
           media_type="application/problem+json",
       )
   ```,
-  caption: [Semua error domain diubah menjadi _Problem Details_ di satu tempat.],
+  caption: [Semua _error_ domain diubah menjadi _Problem Details_ di satu tempat.],
   placement: auto,
 ) <kode-11-problem>
 
-Kode _use case_ cukup melempar `MasalahDomain(409, "stok-habis", ...)`. Perhatikan pembagian peran antara `title` dan `kode`. Teks `title` boleh diubah kapan saja, misalnya saat tim produk memperbaiki kalimatnya. Nilai `kode` tidak boleh berubah, karena aplikasi mobile memakai nilai itu untuk memilih tampilan. Lumbung juga mendaftarkan _handler_ yang sama untuk `RequestValidationError`, sehingga error validasi bawaan FastAPI ikut keluar dalam format ini.
+Kode _use case_ cukup melempar `MasalahDomain(409, "stok-habis", ...)`. Perhatikan pembagian peran antara `title` dan `kode`. Teks `title` boleh diubah kapan saja, misalnya saat tim produk memperbaiki kalimatnya. Nilai `kode` tidak boleh berubah, karena aplikasi mobile memakai nilai itu untuk memilih tampilan. Lumbung juga mendaftarkan _handler_ yang sama untuk `RequestValidationError`, sehingga _error_ validasi bawaan FastAPI ikut keluar dalam format ini.
 
 === Paginasi berbasis kursor
 
@@ -136,7 +136,7 @@ Masalah kedua adalah ketepatan. Jika ada pesanan baru masuk saat pengguna berpin
   label: <gbr-11-paginasi>,
 )
 
-Paginasi berbasis kursor (_keyset pagination_) menyelesaikan kedua masalah itu. Server tidak mengingat posisi sebagai angka, tetapi mengingat baris terakhir yang sudah dikirim. Halaman berikutnya diminta dengan pesan "beri saya 20 baris setelah baris ini". Kueri seperti ini langsung melompat ke posisi yang tepat lewat indeks, sehingga halaman ke-1.000 secepat halaman pertama. @kode-11-kursor menunjukkan versi Lumbung.
+Paginasi berbasis kursor (_keyset pagination_) menyelesaikan kedua masalah itu. Posisi tidak lagi dinyatakan sebagai angka, tetapi sebagai baris terakhir yang sudah dikirim. Halaman berikutnya diminta dengan pesan "beri saya 20 baris setelah baris ini". Kueri seperti ini langsung melompat ke posisi yang tepat lewat indeks, sehingga halaman ke-1.000 secepat halaman pertama. @kode-11-kursor menunjukkan versi Lumbung.
 
 #figure(
   ```python
@@ -171,13 +171,13 @@ Paginasi berbasis kursor (_keyset pagination_) menyelesaikan kedua masalah itu. 
   caption: [Paginasi berbasis kursor. Urutan memakai `id` sebagai pemecah seri agar dua pesanan dengan waktu sama tidak tertukar atau terlewat.],
 ) <kode-11-kursor>
 
-Ada tiga detail yang sering terlewat. Pertama, urutan harus unik. Dua pesanan bisa dibuat pada milidetik yang sama, sehingga `id` ikut menjadi pemecah seri. Kedua, kueri butuh indeks yang cocok, yaitu `(pembeli_id, dibuat_pada, id)`. Ketiga, kursor dikirim ke klien sebagai teks yang tidak bisa dibaca (Lumbung memakai JSON yang di-_encode_ base64). Klien tidak boleh menyusun kursor sendiri, sehingga Lumbung bebas mengubah isinya kelak.
+Kursor punya tiga syarat. Pertama, urutan harus unik. Dua pesanan bisa dibuat pada milidetik yang sama, sehingga `id` ikut menjadi pemecah seri. Kedua, kueri butuh indeks yang cocok, yaitu `(pembeli_id, dibuat_pada, id)`. Ketiga, bagi klien, kursor adalah teks tanpa makna (_opaque_). Isinya JSON yang di-_encode_ base64, tetapi klien tidak boleh membongkar atau menyusunnya sendiri. Dengan begitu Lumbung bebas mengubah isinya kelak.
 
 Paginasi kursor punya harga. Klien tidak bisa melompat langsung ke halaman 37, dan menghitung jumlah total halaman tetap mahal. Untuk daftar yang digulir terus ke bawah, seperti riwayat pesanan di aplikasi, harga ini tidak terasa. Untuk halaman admin yang butuh nomor halaman, Lumbung tetap memakai _offset_, tetapi membatasi kedalamannya sampai 50 halaman.
 
 == Mengubah API tanpa merusak klien
 
-Begitu sebuah API punya pemakai, setiap perubahan adalah negosiasi. Hyrum Wright merumuskan pengamatan yang dikenal sebagai Hukum Hyrum. Jika pemakai sebuah API cukup banyak, setiap perilaku yang bisa diamati akan diandalkan oleh seseorang, apa pun yang tertulis di kontrak.#footnote[Hyrum Wright, "Hyrum's Law", hyrumslaw.com. Pengamatan ini juga dibahas dalam Titus Winters, Tom Manshreck, dan Hyrum Wright, _Software Engineering at Google_, O'Reilly, 2020.] Urutan field, format tanggal, bahkan isi pesan error akan dipakai oleh klien yang tidak Anda kenal.
+Begitu sebuah API punya pemakai, setiap perubahan adalah negosiasi. Hyrum Wright merumuskan pengamatan yang dikenal sebagai Hukum Hyrum. Jika pemakai sebuah API cukup banyak, setiap perilaku yang bisa diamati akan diandalkan oleh seseorang, apa pun yang tertulis di kontrak.#footnote[Hyrum Wright, "Hyrum's Law", hyrumslaw.com. Pengamatan ini juga dibahas dalam Titus Winters, Tom Manshreck, dan Hyrum Wright, _Software Engineering at Google_, O'Reilly, 2020.] Urutan _field_, format tanggal, bahkan isi pesan _error_ akan dipakai oleh klien yang tidak Anda kenal.
 
 @tbl-11-kompatibel membagi perubahan menjadi dua kelompok. Perubahan di kolom kiri boleh dirilis kapan saja di versi yang sama. Perubahan di kolom kanan butuh versi baru atau masa transisi.
 
@@ -185,26 +185,26 @@ Begitu sebuah API punya pemakai, setiap perubahan adalah negosiasi. Hyrum Wright
   table(
     columns: (1fr, 1fr),
     [Umumnya aman], [Merusak klien],
-    [Menambah field baru di respons], [Menghapus atau mengganti nama field],
-    [Menambah _endpoint_ baru], [Mengubah tipe field, misalnya angka menjadi teks],
-    [Menambah parameter opsional dengan nilai _default_], [Menambah field wajib di permintaan],
+    [Menambah _field_ baru di respons], [Menghapus atau mengganti nama _field_],
+    [Menambah _endpoint_ baru], [Mengubah tipe _field_, misalnya angka menjadi teks],
+    [Menambah parameter opsional dengan nilai _default_], [Menambah _field_ wajib di permintaan],
     [Menerima nilai baru di permintaan], [Memperketat validasi yang dulu longgar],
     [Menambah nilai _enum_ di respons, jika klien sudah siap], [Mengubah arti sebuah nilai atau kode status],
   ),
   caption: [Aturan kompatibilitas mundur untuk API Lumbung.],
 ) <tbl-11-kompatibel>
 
-Baris terakhir tabel itu adalah penyebab insiden di awal bab. Menambah nilai _enum_ hanya aman jika klien sudah ditulis untuk menerima nilai yang tidak dikenalnya. Martin Fowler menyebut sikap ini _Tolerant Reader_: klien hanya membaca field yang ia butuhkan, mengabaikan field asing, dan punya perilaku cadangan untuk nilai yang tidak dikenal.#footnote[Martin Fowler, "TolerantReader", martinfowler.com, 2011.] Setelah insiden itu, setiap _enum_ di aplikasi mobile Lumbung punya nilai `TIDAK_DIKENAL` yang ditampilkan sebagai "Sedang diproses". Dokumentasi API juga menulis dengan jelas bahwa daftar status bisa bertambah.
+Insiden di awal bab terjadi di baris terakhir tabel itu: nilai _enum_ baru dikirim ke klien yang belum siap. Menambah nilai _enum_ hanya aman jika klien sudah ditulis untuk menerima nilai yang tidak dikenalnya. Martin Fowler menyebut sikap ini _Tolerant Reader_: klien hanya membaca _field_ yang ia butuhkan, mengabaikan _field_ asing, dan punya perilaku cadangan untuk nilai yang tidak dikenal.#footnote[Martin Fowler, "TolerantReader", martinfowler.com, 2011.] Setelah insiden itu, setiap _enum_ di aplikasi mobile Lumbung punya nilai `TIDAK_DIKENAL` yang ditampilkan sebagai "Sedang diproses". Dokumentasi API juga menulis dengan jelas bahwa daftar status bisa bertambah.
 
 === Versi API
 
-Jika perubahan yang merusak tidak bisa dihindari, buat versi baru. Lumbung menaruh versi mayor di path: `/v1/pesanan` dan `/v2/pesanan`. Pilihan lain adalah menaruh versi di _header_ atau di tipe media. Versi di path paling mudah terlihat di log, _cache_, dan dokumentasi, sehingga Lumbung memilihnya.
+Jika perubahan yang merusak tidak bisa dihindari, buat versi baru. Lumbung menaruh versi mayor di _path_: `/v1/pesanan` dan `/v2/pesanan`. Pilihan lain adalah menaruh versi di _header_ atau di tipe media. Versi di _path_ paling mudah terlihat di log, _cache_, dan dokumentasi, sehingga Lumbung memilihnya.
 
-Membuat `/v2` itu mudah. Yang sulit adalah mematikan `/v1`. Lumbung menjalankan kedua versi berdampingan minimal enam bulan. Respons `/v1` diberi _header_ `Deprecation` dan `Sunset` (RFC 8594) agar klien tahu tanggal penghentiannya. Pemakaian setiap versi dipantau per klien. Versi lama baru dimatikan saat lalu lintasnya di bawah 1%, bukan saat tanggalnya tiba.
+Membuat `/v2` itu mudah. Yang sulit adalah mematikan `/v1`. Lumbung menjalankan kedua versi berdampingan minimal enam bulan. Respons `/v1` diberi _header_ `Deprecation` (RFC 9745) dan `Sunset` (RFC 8594) agar klien tahu tanggal penghentiannya. Pemakaian setiap versi dipantau per klien. Versi lama baru dimatikan saat lalu lintasnya di bawah 1%, bukan saat tanggalnya tiba.
 
 == gRPC dan GraphQL
 
-REST bukan satu-satunya pilihan. Dua pilihan lain yang sering muncul adalah gRPC dan GraphQL. Keduanya menjawab masalah yang berbeda.
+Dua pilihan lain yang sering muncul adalah gRPC dan GraphQL. gRPC cocok untuk panggilan antar-_service_ yang sangat sering. GraphQL cocok untuk klien yang butuh bentuk data berbeda-beda.
 
 === gRPC untuk panggilan antar-service
 
@@ -227,22 +227,22 @@ gRPC adalah _framework_ RPC yang dibuat Google dan dirilis sebagai proyek terbuk
     reserved 4;       // field yang sudah dihapus; nomornya terkunci
   }
   ```,
-  caption: [Kontrak gRPC antara Pesanan dan Katalog. Nomor field, bukan namanya, yang dikirim lewat jaringan.],
+  caption: [Kontrak gRPC antara Pesanan dan Katalog. Nomor _field_, bukan namanya, yang dikirim lewat jaringan.],
 ) <kode-11-proto>
 
-Lumbung memakai gRPC antara Pesanan dan Katalog. Saat Panen Raya, Pesanan memeriksa harga dan stok ribuan kali per detik. Format biner protobuf lebih kecil daripada JSON dan lebih cepat diurai, dan kode klien yang dibuat otomatis mencegah salah ketik nama field. Aturan kompatibilitasnya juga jelas: jangan pernah mengubah atau memakai ulang nomor field.
+Lumbung memakai gRPC antara Pesanan dan Katalog. Saat Panen Raya, Pesanan memeriksa harga dan stok ribuan kali per detik. Format biner protobuf lebih kecil daripada JSON dan lebih cepat diurai, dan kode klien yang dibuat otomatis mencegah salah ketik nama _field_. Aturan kompatibilitasnya juga jelas: jangan pernah mengubah atau memakai ulang nomor _field_.
 
-gRPC punya harga. Browser tidak bisa memanggil gRPC secara langsung tanpa lapisan perantara seperti gRPC-Web. Pesan biner tidak bisa dibaca dengan `curl` biasa, sehingga tim butuh alat seperti grpcurl. Ada juga jebakan di _load balancing_. HTTP/2 memakai koneksi yang hidup lama. _Load balancer_ yang hanya melihat koneksi (L4) akan mengirim semua panggilan dari satu pod Pesanan ke pod Katalog yang sama. Lumbung baru menyadarinya saat satu pod Katalog sibuk 90% sementara tiga lainnya hampir menganggur.
+gRPC punya harga. _Browser_ tidak bisa memanggil gRPC secara langsung tanpa lapisan perantara seperti gRPC-Web. Pesan biner tidak bisa dibaca dengan `curl` biasa, sehingga tim butuh alat seperti grpcurl. Ada juga jebakan di _load balancing_. HTTP/2 memakai koneksi yang hidup lama. _Load balancer_ yang hanya melihat koneksi (L4) akan mengirim semua panggilan dari satu pod Pesanan ke pod Katalog yang sama. Lumbung baru menyadarinya saat satu pod Katalog sibuk 90% sementara tiga lainnya hampir menganggur. Perbaikannya adalah _load balancing_ per panggilan (L7), misalnya lewat Envoy, atau _load balancing_ di sisi klien.
 
 === GraphQL untuk klien yang beragam
 
-GraphQL dirilis Facebook sebagai spesifikasi terbuka pada 2015. GraphQL membalik arah kendali. Klien menulis kueri yang menyebut persis field yang ia butuhkan, lalu server mengembalikan data dengan bentuk yang sama. Satu permintaan bisa mengambil pesanan, item-itemnya, dan nama pemasok setiap item.
+GraphQL dirilis Facebook sebagai spesifikasi terbuka pada 2015. GraphQL membalik arah kendali. Klien menulis kueri yang menyebut persis _field_ yang ia butuhkan, lalu server mengembalikan data dengan bentuk yang sama. Satu permintaan bisa mengambil pesanan, item-itemnya, dan nama pemasok setiap item.
 
 Kekuatan ini terasa saat kliennya beragam. Portal pemasok, aplikasi mobile, dan halaman web butuh potongan data yang berbeda dari objek yang sama. Dengan REST, Anda harus memilih antara respons gemuk yang membawa data tak terpakai dan banyak _endpoint_ kecil yang dipanggil berurutan. Dengan GraphQL, setiap klien mengambil yang ia perlukan saja.
 
-Harganya ada di sisi server. Setiap field di GraphQL dijawab oleh fungsi yang disebut _resolver_. Jika kueri meminta 50 pesanan, dan setiap pesanan meminta data pemasoknya, _resolver_ pemasok dipanggil 50 kali. Hasilnya 1 kueri untuk pesanan ditambah 50 kueri untuk pemasok. Pola ini disebut masalah N+1. Solusi bakunya adalah pola DataLoader. Semua permintaan pemasok dalam satu putaran dikumpulkan dulu, lalu diambil dengan satu kueri `WHERE id IN (...)`.
+Harganya ada di sisi server. Setiap _field_ di GraphQL dijawab oleh fungsi yang disebut _resolver_. Jika kueri meminta 50 pesanan, dan setiap pesanan meminta data pemasoknya, _resolver_ pemasok dipanggil 50 kali. Hasilnya 1 kueri untuk pesanan ditambah 50 kueri untuk pemasok. Pola ini disebut masalah N+1. Solusi bakunya adalah pola DataLoader. Semua permintaan pemasok dalam satu putaran dikumpulkan dulu, lalu diambil dengan satu kueri `WHERE id IN (...)`.
 
-Masalah kedua adalah biaya kueri yang tidak bisa ditebak. Klien bisa menulis kueri bersarang sepuluh tingkat yang membuat server bekerja keras. Karena itu server GraphQL di produksi butuh batas kedalaman dan batas kompleksitas. Setiap field diberi bobot, dan kueri yang total bobotnya melewati anggaran ditolak sebelum dijalankan. Untuk aplikasi milik sendiri, pilihan yang lebih ketat adalah _persisted query_: server hanya menerima kueri yang sudah didaftarkan saat aplikasi dirilis.
+Masalah kedua adalah biaya kueri yang tidak bisa ditebak. Klien bisa menulis kueri bersarang sepuluh tingkat yang membuat server bekerja keras. Karena itu server GraphQL di produksi butuh batas kedalaman dan batas kompleksitas. Setiap _field_ diberi bobot, dan kueri yang total bobotnya melewati anggaran ditolak sebelum dijalankan. Untuk aplikasi milik sendiri, pilihan yang lebih ketat adalah _persisted query_: server hanya menerima kueri yang sudah didaftarkan saat aplikasi dirilis.
 
 #insiden(judul: [Satu kueri, 12.000 kueri SQL])[
   Pada 2024, Lumbung mencoba GraphQL untuk portal pemasok. Tim membuat dasbor yang menampilkan pesanan 30 hari terakhir, lengkap dengan item, produk, dan ulasan setiap produk. Di lingkungan uji dengan 20 pesanan, dasbor terasa cepat.
@@ -258,7 +258,7 @@ Masalah kedua adalah biaya kueri yang tidak bisa ditebak. Klien bisa menulis kue
     [Aspek], [REST], [gRPC], [GraphQL],
     [Format], [JSON di atas HTTP], [Protobuf biner di atas HTTP/2], [JSON, biasanya lewat satu _endpoint_ `POST`],
     [Kontrak], [OpenAPI, sering opsional], [Berkas `.proto`, wajib], [Skema GraphQL, wajib],
-    [Dari browser], [Langsung], [Butuh gRPC-Web], [Langsung],
+    [Dari _browser_], [Langsung], [Butuh gRPC-Web], [Langsung],
     [_Cache_ HTTP], [Mudah untuk `GET`], [Tidak ada], [Sulit, perlu _cache_ di klien],
     [_Streaming_], [Lewat SSE atau WebSocket], [Bawaan, dua arah], [Lewat _subscription_],
     [Risiko utama], [Banyak panggilan bolak-balik], [Sulit di-_debug_, _load balancing_], [N+1, kueri mahal],
@@ -271,11 +271,11 @@ Lumbung akhirnya kembali ke REST untuk portal pemasok, dengan bantuan Backend fo
 
 == Webhook
 
-Webhook adalah panggilan HTTP yang dikirim sistem Anda ke sistem pihak lain saat sesuatu terjadi. Arahnya terbalik dari API biasa. Bukan pihak lain yang bertanya, tetapi Anda yang memberi tahu. Di Lumbung, sekitar 140 distributor besar menyambungkan sistem gudang mereka. Mereka menerima webhook `pesanan.dibuat` dan `pesanan.dibatalkan`, sehingga tidak perlu menanyakan pesanan baru setiap menit.
+_Webhook_ adalah panggilan HTTP yang dikirim sistem Anda ke sistem pihak lain saat sesuatu terjadi. Arahnya terbalik dari API biasa. Bukan pihak lain yang bertanya, tetapi Anda yang memberi tahu. Di Lumbung, sekitar 140 distributor besar menyambungkan sistem gudang mereka. Mereka menerima _webhook_ `pesanan.dibuat` dan `pesanan.dibatalkan`, sehingga tidak perlu menanyakan pesanan baru setiap menit.
 
-Webhook membawa tiga masalah. Penerima harus yakin pesan itu benar-benar dari Lumbung. Penerima bisa sedang mati, sehingga pesan harus dikirim ulang. Pengiriman ulang berarti penerima bisa menerima pesan yang sama lebih dari sekali.
+_Webhook_ membawa tiga masalah. Penerima harus yakin pesan itu benar-benar dari Lumbung. Penerima bisa sedang mati, sehingga pesan harus dikirim ulang. Pengiriman ulang berarti penerima bisa menerima pesan yang sama lebih dari sekali.
 
-Masalah pertama diselesaikan dengan tanda tangan HMAC. Lumbung dan setiap pemasok berbagi satu kunci rahasia. Sebelum mengirim, Lumbung menghitung HMAC-SHA256 dari gabungan waktu kirim dan isi pesan, lalu menaruh hasilnya di _header_. Penerima menghitung ulang dengan kunci yang sama. Jika hasilnya cocok, pesan itu memang dari Lumbung dan tidak diubah di jalan. Waktu kirim ikut ditandatangani supaya pesan lama yang direkam penyerang tidak bisa dikirim ulang. Penerima menolak pesan yang umurnya lebih dari lima menit. @kode-11-webhook menunjukkan fungsi tanda tangan dan contoh penerimanya.
+Masalah pertama diselesaikan dengan tanda tangan HMAC. Lumbung berbagi satu kunci rahasia dengan setiap pemasok. Sebelum mengirim, Lumbung menghitung HMAC-SHA256 dari gabungan waktu kirim dan isi pesan, lalu menaruh hasilnya di _header_. Penerima menghitung ulang dengan kunci yang sama. Jika hasilnya cocok, pesan itu memang dari Lumbung dan tidak diubah di jalan. Waktu kirim ikut ditandatangani supaya pesan lama yang direkam penyerang tidak bisa dikirim ulang. Penerima menolak pesan yang umurnya lebih dari lima menit. @kode-11-webhook menunjukkan fungsi tanda tangan dan contoh penerimanya.
 
 #figure(
   ```python
@@ -305,13 +305,13 @@ Masalah pertama diselesaikan dengan tanda tangan HMAC. Lumbung dan setiap pemaso
           return  # duplikat: jangan diproses lagi, tetap balas sukses
       await antrean_lokal.kirim(body)  # proses nanti, balas secepatnya
   ```,
-  caption: [Membuat dan memeriksa tanda tangan webhook, lalu menyaring duplikat berdasarkan id _event_.],
+  caption: [Membuat dan memeriksa tanda tangan _webhook_, lalu menyaring duplikat berdasarkan id _event_.],
   placement: auto,
 ) <kode-11-webhook>
 
-Ada dua detail kecil yang penting di kode itu. Tanda tangan dihitung dari byte mentah. JSON yang sudah diurai lalu disusun ulang bisa berbeda urutan atau spasinya, sehingga tanda tangannya tidak cocok. Perbandingan memakai `hmac.compare_digest`, yang waktunya tidak bergantung pada posisi karakter pertama yang berbeda. Perbandingan `==` biasa bisa membocorkan informasi lewat waktu respons.
+Dua detail di kode itu mudah hilang saat ditulis ulang. Tanda tangan dihitung dari byte mentah. JSON yang sudah diurai lalu disusun ulang bisa berbeda urutan atau spasinya, sehingga tanda tangannya tidak cocok. Perbandingan memakai `hmac.compare_digest`, yang waktunya tidak bergantung pada posisi karakter pertama yang berbeda. Perbandingan `==` biasa bisa membocorkan informasi lewat waktu respons.
 
-Masalah kedua dan ketiga saling terkait. Lumbung mengirim ulang webhook yang gagal dengan jeda yang makin panjang: 30 detik, 2 menit, 10 menit, 1 jam, lalu 6 jam. Setelah 24 jam, pengiriman berhenti dan _endpoint_ itu ditandai tidak sehat. Pemasok bisa memutar ulang _event_ yang terlewat dari portal. @gbr-11-webhook menunjukkan kasus yang paling licin: penerima sudah memproses pesan, tetapi balasannya hilang di jalan.
+Masalah kedua dan ketiga saling terkait. Lumbung mengirim ulang _webhook_ yang gagal dengan jeda yang makin panjang: 30 detik, 2 menit, 10 menit, 1 jam, lalu 6 jam. Setelah 24 jam, pengiriman berhenti dan _endpoint_ itu ditandai tidak sehat. Pemasok bisa memutar ulang _event_ yang terlewat dari portal. @gbr-11-webhook menunjukkan kasus yang paling licin: penerima sudah memproses pesan, tetapi balasannya hilang di jalan.
 
 #gambar(
   urutan(
@@ -329,17 +329,17 @@ Masalah kedua dan ketiga saling terkait. Lumbung mengirim ulang webhook yang gag
     ),
     lebar-kolom: 32mm,
   ),
-  [Webhook dengan pengiriman ulang. Percobaan kedua sebenarnya berhasil, tetapi pengirim tidak tahu. Penerima yang mencatat id _event_ bisa menerima percobaan ketiga dengan aman.],
+  [_Webhook_ dengan pengiriman ulang. Percobaan kedua sebenarnya berhasil, tetapi pengirim tidak tahu. Penerima yang mencatat id _event_ bisa menerima percobaan ketiga dengan aman.],
   label: <gbr-11-webhook>,
 )
 
-Karena pengiriman ulang, urutan kedatangan juga tidak dijamin. Webhook `pesanan.dibatalkan` bisa tiba lebih dulu daripada percobaan ulang `pesanan.dibuat`. Karena itu setiap _payload_ Lumbung membawa `versi` pesanan. Penerima mengabaikan _event_ yang versinya lebih lama dari yang sudah ia simpan.
+Karena pengiriman ulang, urutan kedatangan juga tidak dijamin. _Webhook_ `pesanan.dibatalkan` bisa tiba lebih dulu daripada percobaan ulang `pesanan.dibuat`. Karena itu setiap _payload_ Lumbung membawa `versi` pesanan. Penerima mengabaikan _event_ yang versinya lebih lama dari yang sudah ia simpan.
 
 == API gateway dan Backend for Frontend
 
 Pada 2024, aplikasi mobile Lumbung memanggil _service_ secara langsung. Halaman detail pesanan memanggil tujuh _endpoint_ di empat _service_. Di jaringan seluler yang lambat, tujuh panggilan itu butuh lebih dari tiga detik. Setiap _service_ juga harus memeriksa token, membatasi laju, dan mencatat log dengan caranya sendiri.
 
-API gateway adalah satu pintu masuk untuk semua lalu lintas dari luar. Ia mengurus hal-hal yang sama untuk semua _service_: TLS, verifikasi token (#bab(14)), pembatasan laju (#bab(13)), _routing_, dan pencatatan. Contohnya Kong, Envoy, atau layanan gateway milik penyedia cloud.
+API gateway adalah satu pintu masuk untuk semua lalu lintas dari luar. Ia mengurus hal-hal yang sama untuk semua _service_: TLS, verifikasi token (#bab(14)), pembatasan laju (#bab(13)), _routing_, dan pencatatan. Contohnya Kong, Envoy, atau layanan gateway milik penyedia _cloud_.
 
 Gateway tidak menyelesaikan masalah tujuh panggilan tadi. Untuk itu Lumbung memakai pola Backend for Frontend (BFF) yang dipopulerkan Sam Newman.#footnote[Sam Newman, "Pattern: Backends For Frontends", samnewman.io, 2015.] BFF adalah _service_ kecil yang dibuat khusus untuk satu jenis antarmuka pengguna. Pemiliknya adalah tim yang membuat antarmuka itu. BFF Mobile menggabungkan tujuh panggilan tadi menjadi satu _endpoint_, `GET /layar/detail-pesanan/{id}`. Panggilan ke _service_ di belakangnya berjalan paralel di dalam pusat data. Latensi halaman itu turun dari 3,1 detik menjadi 450 ms. @gbr-11-bff menunjukkan susunannya. Mitra yang memakai API publik masuk lewat gateway yang sama, tetapi tanpa BFF.
 
@@ -385,18 +385,18 @@ Aturan kedua: BFF hanya menyusun dan menyaring data untuk tampilan. Aturan domai
 
 == Kontrak sebagai artefak
 
-FastAPI membuat dokumen OpenAPI secara otomatis dari _type hints_ dan model Pydantic. Dokumen ini bisa diambil dari `/openapi.json` atau dihasilkan dari kode lewat `app.openapi()`. Lumbung menyimpan hasilnya sebagai berkas di repo setiap kali API berubah. Perubahan kontrak jadi terlihat sebagai _diff_ di _pull request_. Reviewer bisa bertanya "apakah ini merusak klien?" sebelum kode digabung.
+FastAPI membuat dokumen OpenAPI secara otomatis dari _type hints_ dan model Pydantic. Dokumen ini bisa diambil dari `/openapi.json` atau dihasilkan dari kode lewat `app.openapi()`. Lumbung menyimpan hasilnya sebagai berkas di repositori setiap kali API berubah. Perubahan kontrak jadi terlihat sebagai _diff_ di _pull request_. Peninjau bisa bertanya "apakah ini merusak klien?" sebelum kode digabung.
 
-CI menjalankan dua pengecekan pada berkas itu. Pertama, alat pembanding OpenAPI seperti oasdiff menandai perubahan yang merusak, misalnya field yang hilang atau tipe yang berubah. Kedua, klien TypeScript untuk web dan Kotlin untuk Android dibuat ulang dari dokumen yang sama. Kesalahan tipe muncul saat kompilasi, bukan di tangan pengguna.
+CI menjalankan dua pengecekan pada berkas itu. Pertama, alat pembanding OpenAPI seperti oasdiff menandai perubahan yang merusak, misalnya _field_ yang hilang atau tipe yang berubah. Kedua, klien TypeScript untuk web dan Kotlin untuk Android dibuat ulang dari dokumen yang sama. Kesalahan tipe muncul saat kompilasi, bukan di tangan pengguna.
 
-OpenAPI hanya menjelaskan apa yang _ditawarkan_ penyedia. Ia tidak tahu bagian mana yang benar-benar _dipakai_ klien. _Contract testing_ mengisi celah itu. Pada _consumer-driven contract_, setiap klien menuliskan harapannya sebagai tes, misalnya "saya memanggil `GET /v1/pesanan/{id}` dan butuh field `status` serta `total`".#footnote[Ian Robinson, "Consumer-Driven Contracts: A Service Evolution Pattern", martinfowler.com, 2006.] Tes itu dijalankan di _pipeline_ milik penyedia. Jika tim Pengiriman mengubah sesuatu yang diandalkan tim Mobile, _pipeline_ Pengiriman gagal sebelum rilis. Salah satu alat untuk pola ini adalah Pact.
+OpenAPI hanya menjelaskan apa yang ditawarkan penyedia. Ia tidak tahu bagian mana yang benar-benar dipakai klien. _Contract testing_ mengisi celah itu. Pada _consumer-driven contract_, setiap klien menuliskan harapannya sebagai tes, misalnya "saya memanggil `GET /v1/pesanan/{id}` dan butuh _field_ `status` serta `total`".#footnote[Ian Robinson, "Consumer-Driven Contracts: A Service Evolution Pattern", martinfowler.com, 2006.] Tes itu dijalankan di _pipeline_ milik penyedia. Jika tim Pengiriman mengubah sesuatu yang diandalkan tim Mobile, _pipeline_ Pengiriman gagal sebelum rilis. Salah satu alat untuk pola ini adalah Pact.
 
 Seandainya Lumbung sudah punya tes kontrak pada Agustus 2024, insiden status pengiriman tidak akan lolos. Tes milik tim Mobile akan menyatakan "nilai `status` harus salah satu dari lima nilai ini". _Pipeline_ Pengiriman gagal, dan kedua tim berbicara sebelum perubahan dirilis, bukan sesudahnya.
 
-#ai-corner(judul: [Mengalirkan jawaban LLM ke browser])[
-  Jawaban LLM keluar sedikit demi sedikit. Jawaban lengkap Tanya Lumbung bisa butuh 8 detik, padahal token pertamanya sudah siap dalam 0,8 detik. Karena itu jawaban dikirim sebagai aliran. Server-Sent Events (SSE) adalah cara yang paling sederhana. Server menjaga satu respons HTTP tetap terbuka dan terus menulis baris `data: ...` yang diakhiri baris kosong. SSE hanya berjalan satu arah, dari server ke browser, dan itu cukup untuk jawaban LLM.
+#ai-corner(judul: [Mengalirkan jawaban LLM ke _browser_])[
+  Jawaban LLM keluar sedikit demi sedikit. Jawaban lengkap Tanya Lumbung bisa butuh 8 detik, padahal token pertamanya sudah siap dalam 0,8 detik. Karena itu jawaban dikirim sebagai aliran. Server-Sent Events (SSE) adalah cara yang paling sederhana. Server menjaga satu respons HTTP tetap terbuka dan terus menulis baris `data: ...` yang diakhiri baris kosong. SSE hanya berjalan satu arah, dari server ke _browser_, dan itu cukup untuk jawaban LLM.
 
-  Ada empat hal arsitektural yang sering terlewat. Pertama, setiap lapisan di antara server dan browser harus meneruskan data tanpa menahannya. Nginx, misalnya, menampung respons di _buffer_ kecuali fitur itu dimatikan, sehingga pengguna melihat jawaban muncul sekaligus di akhir. Kedua, _load balancer_ punya _idle timeout_. Jawaban yang lama berpikir sebelum token pertama bisa diputus di tengah jalan. Ketiga, API `EventSource` di browser hanya mendukung `GET` tanpa _header_ tambahan. Tanya Lumbung memakai `fetch` dengan pembaca aliran supaya bisa mengirim pertanyaan lewat `POST` dan token lewat _header_. Keempat, akhir aliran harus jelas. Tanya Lumbung mengirim _event_ `selesai` berisi jumlah token dan daftar sumber, sehingga klien bisa membedakan jawaban yang tuntas dari koneksi yang putus. Kode _endpoint_ SSE di FastAPI ada di #bab(18).
+  Empat hal perlu diatur supaya aliran itu benar-benar sampai ke pengguna. Pertama, setiap lapisan di antara server dan _browser_ harus meneruskan data tanpa menahannya. Nginx, misalnya, menampung respons di _buffer_ kecuali fitur itu dimatikan, sehingga pengguna melihat jawaban muncul sekaligus di akhir. Kedua, _load balancer_ punya _idle timeout_. Jawaban yang lama berpikir sebelum token pertama bisa diputus di tengah jalan, kecuali server mengirim baris komentar SSE secara berkala. Ketiga, API `EventSource` di _browser_ hanya mendukung `GET` tanpa _header_ tambahan. Tanya Lumbung memakai `fetch` dengan pembaca aliran supaya bisa mengirim pertanyaan lewat `POST` dan token autentikasi lewat _header_. Keempat, akhir aliran harus jelas. Tanya Lumbung mengirim _event_ `selesai` berisi jumlah token dan daftar sumber, sehingga klien bisa membedakan jawaban yang tuntas dari koneksi yang putus. Kode _endpoint_ SSE di FastAPI ada di #bab(18).
 ]
 
 #ai-corner(judul: [Skema tool adalah API dengan klien yang tidak biasa])[
@@ -407,19 +407,19 @@ Seandainya Lumbung sudah punya tes kontrak pada Agustus 2024, insiden status pen
 
 #daftar-periksa(
   [Untuk setiap panggilan antar-_service_, apakah pemanggil benar-benar butuh jawaban saat itu juga? Jika tidak, bisakah diganti _event_?],
-  [Apakah semua error memakai satu format, misalnya _Problem Details_, dengan `kode` yang stabil untuk dibaca mesin?],
+  [Apakah semua _error_ memakai satu format, misalnya _Problem Details_, dengan `kode` yang stabil untuk dibaca mesin?],
   [Apakah setiap `POST` yang mengubah data bisa diulang dengan aman lewat `Idempotency-Key`?],
   [Apakah daftar yang bisa tumbuh besar memakai paginasi kursor dengan urutan yang unik?],
-  [Apakah klien siap menerima field dan nilai _enum_ yang belum ia kenal?],
+  [Apakah klien siap menerima _field_ dan nilai _enum_ yang belum ia kenal?],
   [Apakah perubahan kontrak terlihat di _pull request_ dan dicek otomatis oleh CI?],
-  [Apakah webhook ditandatangani, membawa id _event_, dan punya jadwal kirim ulang yang terdokumentasi?],
+  [Apakah _webhook_ ditandatangani, membawa id _event_, dan punya jadwal kirim ulang yang terdokumentasi?],
   [Apakah gateway dan BFF bebas dari aturan bisnis?],
 )
 
 #latihan(
   [Ambil satu API yang Anda kelola. Cari tiga perilaku yang tidak tertulis di dokumentasi tetapi mungkin diandalkan klien, misalnya urutan hasil atau format tanggal. Apa yang terjadi jika masing-masing berubah?],
   [Ubah @kode-11-kursor agar bisa mengurutkan berdasarkan total belanja, bukan waktu. Apa yang harus berubah di kursor dan di indeks basis data?],
-  [Gambar sequence diagram untuk kasus webhook `pesanan.dibatalkan` yang tiba sebelum `pesanan.dibuat`. Bagaimana penerima harus bersikap pada setiap pesan?],
+  [Gambar _sequence diagram_ untuk kasus _webhook_ `pesanan.dibatalkan` yang tiba sebelum `pesanan.dibuat`. Bagaimana penerima harus bersikap pada setiap pesan?],
   [Tulis ADR singkat untuk memilih antara REST dan gRPC pada satu panggilan antar-_service_ di sistem Anda. Sertakan dampaknya pada _load balancing_ dan _debugging_.],
   [Rancang skema _tool_ `cek_status_pesanan` sebagai model Pydantic. Tulis dua perubahan yang aman dan dua perubahan yang merusak untuk skema itu.],
 )

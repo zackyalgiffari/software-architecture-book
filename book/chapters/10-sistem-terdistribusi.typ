@@ -36,7 +36,7 @@ Saat dibaca, daftar ini terasa jelas. Masalahnya, kode yang kita tulis sering di
 
 Akibat terbesarnya adalah kegagalan parsial. Di dalam satu proses, semua bagian hidup atau mati bersama. Di sistem terdistribusi, sebagian komponen bisa gagal sementara yang lain tetap berjalan. Lebih sulit lagi, komponen yang masih hidup sering tidak tahu bagian mana yang gagal.
 
-@tbl-10-latensi memberi gambaran kasar tentang asumsi kedua. Angkanya adalah perkiraan orde besaran untuk perangkat keras dan jaringan yang umum saat ini. Pakai tabel ini untuk membandingkan, bukan untuk merencanakan kapasitas.
+@tbl-10-latensi memberi gambaran kasar tentang asumsi kedua. Pakai tabel ini untuk membandingkan, bukan untuk merencanakan kapasitas.
 
 #figure(
   placement: auto,
@@ -105,9 +105,9 @@ Setelah insiden debit ganda, p99,9 panggilan Pembayaran saat normal tercatat 900
   caption: [Memanggil Pembayaran dengan _timeout_ per tahap dan batas total. Saat waktu habis, hasilnya dicatat sebagai belum diketahui.],
 ) <kode-10-timeout>
 
-Ada satu detail yang sering terlewat. _Timeout_ `read` di httpx berlaku untuk setiap potongan data, bukan untuk seluruh respons. Server yang mengirim satu bita setiap 0,9 detik tidak akan pernah memicu _timeout_ 1 detik. Karena itu kode di atas membungkus panggilan dengan `asyncio.timeout()` sebagai batas total.
+Batas total itu perlu karena _timeout_ `read` di httpx berlaku untuk setiap potongan data, bukan untuk seluruh respons. Server yang mengirim satu byte setiap 0,9 detik tidak akan pernah memicu _timeout_ 1 detik. Tanpa `asyncio.timeout()`, panggilan seperti itu bisa menahan pemanggilnya tanpa batas.
 
-Dependensi juga perlu tahu kapan pemanggilnya menyerah. Jika Pesanan sudah berhenti menunggu, Pembayaran tidak perlu menyelesaikan pekerjaan yang jawabannya tidak akan dibaca. Teknik ini disebut _deadline propagation_: pemanggil mengirim sisa waktunya, dan setiap langkah di bawahnya memakai sisa itu sebagai batas. gRPC punya mekanisme _deadline_ bawaan untuk ini. Untuk HTTP, Lumbung mengirim _header_ berisi batas waktu absolut. Topik _retry_ dan Circuit Breaker dibahas di #bab(13).
+Dependensi juga perlu tahu kapan pemanggilnya menyerah. Jika Pesanan sudah berhenti menunggu, Pembayaran tidak perlu menyelesaikan pekerjaan yang jawabannya tidak akan dibaca. Teknik ini disebut _deadline propagation_: pemanggil mengirim sisa waktunya, dan setiap langkah di bawahnya memakai sisa itu sebagai batas. gRPC punya mekanisme _deadline_ bawaan untuk ini. Untuk HTTP, Lumbung mengirim sisa waktu dalam milidetik lewat _header_, bukan jam tenggat, karena jam antarmesin bisa berselisih. Topik _retry_ dan Circuit Breaker dibahas di #bab(13).
 
 == CAP dan PACELC
 
@@ -176,7 +176,7 @@ Kata "konsisten" dipakai untuk banyak hal. Model konsistensi adalah kontrak anta
   label: <gbr-10-spektrum>,
 )
 
-Linearizable adalah model terkuat.#footnote[Maurice Herlihy dan Jeannette Wing, "Linearizability: A Correctness Condition for Concurrent Objects", _ACM TOPLAS_, 1990.] Sistem berperilaku seolah-olah hanya ada satu salinan data. Begitu sebuah penulisan selesai, setiap pembacaan sesudahnya, oleh siapa pun, melihat nilai itu. Di Lumbung, voucher sekali pakai butuh model ini. Jika dua pod mencoba memakai voucher yang sama pada saat bersamaan, tepat satu yang boleh berhasil. Lumbung mendapatkannya dengan satu perintah `UPDATE voucher SET dipakai = true WHERE kode = :kode AND dipakai = false` di server utama PostgreSQL. Jaminan ini hilang begitu pengecekan dibaca dari replika.
+Linearizable adalah model terkuat.#footnote[Maurice Herlihy dan Jeannette Wing, "Linearizability: A Correctness Condition for Concurrent Objects", _ACM TOPLAS_, 1990.] Sistem berperilaku seolah-olah hanya ada satu salinan data. Begitu sebuah penulisan selesai, setiap pembacaan sesudahnya, oleh siapa pun, melihat nilai itu. Di Lumbung, voucher sekali pakai butuh model ini. Jika dua pod mencoba memakai voucher yang sama pada saat bersamaan, tepat satu yang boleh berhasil. Lumbung mendapatkannya dengan satu perintah `UPDATE voucher SET dipakai = true WHERE kode = :kode AND dipakai = false` di server utama PostgreSQL. Jaminan ini hilang jika aplikasi membaca status voucher dari replika, lalu memutuskan berdasarkan hasil itu.
 
 Sequential lebih lemah. Semua pembaca melihat urutan perubahan yang sama, tetapi tidak harus pada saat yang sama. Perubahan harga satu produk di Lumbung dikirim lewat Kafka dengan kunci `id_produk`. Semua _cache_ menerapkan perubahan dalam urutan yang sama, walaupun _cache_ yang satu bisa tertinggal sedetik dari yang lain.
 
@@ -189,9 +189,9 @@ Eventual adalah model paling lemah. Jika tidak ada penulisan baru, semua salinan
 Jadi, pilih model per fitur, bukan per sistem. Satu fitur pun bisa memakai dua model. Halaman produk menampilkan "tersisa 3" dari replika, dan model _eventual_ cukup untuk itu. Saat pelanggan menekan tombol bayar, stok dicek ulang di server utama dengan model linearizable. Pembacaan yang murah dipakai untuk tampilan, dan pembacaan yang mahal hanya untuk keputusan.
 
 #tradeoff(judul: [Konsistensi kuat atau lemah])[
-  Model yang kuat membuat kode aplikasi sederhana. Anda tidak perlu memikirkan data lama atau konflik. Harganya adalah latensi, karena setiap penulisan menunggu koordinasi, dan penolakan saat partisi, seperti yang sudah Anda lihat di CAP dan PACELC.
+  Model yang kuat membuat kode aplikasi sederhana. Anda tidak perlu memikirkan data lama atau konflik. Harganya ada dua, seperti yang sudah Anda lihat di CAP dan PACELC: latensi, karena setiap penulisan menunggu koordinasi, dan penolakan saat partisi.
 
-  Model yang lemah cepat dan tetap menjawab saat jaringan bermasalah. Kerumitannya pindah ke aplikasi: penggabungan konflik, layar yang menampilkan data lama, dan _bug_ yang hanya muncul saat beban tinggi. Pilihan yang paling sering tepat adalah model kuat untuk sedikit data yang menyangkut uang dan stok, model lemah untuk sisanya, dan jaminan sesi supaya pengguna tidak bingung dengan perubahannya sendiri.
+  Model yang lemah cepat dan tetap menjawab saat jaringan bermasalah. Kerumitannya pindah ke aplikasi: penggabungan konflik, layar yang menampilkan data lama, dan _bug_ yang hanya muncul saat beban tinggi. Pilihan yang paling sering tepat adalah model kuat untuk sedikit data yang menyangkut uang dan stok, dan model lemah untuk sisanya. Tambahkan jaminan sesi supaya pengguna tidak bingung dengan perubahannya sendiri.
 ]
 
 == Waktu dan jam
@@ -200,7 +200,7 @@ Setiap server punya jam sendiri. Jam itu digerakkan kristal kuarsa yang tidak pe
 
 Ada dua akibat praktis. Pertama, jangan mengukur durasi dengan jam dinding. Pakai `time.monotonic()`, yang tidak pernah mundur. Kedua, jangan mengurutkan kejadian dari banyak mesin berdasarkan _timestamp_. Aturan "penulisan dengan _timestamp_ terbaru menang" bisa membuang penulisan yang sebenarnya terjadi belakangan, hanya karena jam mesinnya tertinggal.
 
-Lumbung belajar ini saat Panen Raya 2024. Harga promo dijadwalkan mulai pukul 12.00.00. Satu pod punya jam yang 4 detik lebih cepat, sehingga mulai memberi harga promo pukul 11.59.56. Dalam 4 detik itu, 37 pesanan mendapat harga promo, dan tangkapan layarnya beredar di media sosial. Sejak itu, waktu mulai promo dicek terhadap jam basis data, yaitu fungsi `now()` di PostgreSQL, sebagai satu sumber waktu. Bagas juga menambahkan alert jika selisih jam sebuah node melebihi 100 ms.
+Lumbung belajar ini saat Panen Raya 2024. Harga promo dijadwalkan mulai pukul 20.00.00. Satu pod punya jam yang 4 detik lebih cepat, sehingga mulai memberi harga promo pukul 19.59.56. Dalam 4 detik itu, 37 pesanan mendapat harga promo, dan tangkapan layarnya beredar di media sosial. Sejak itu, waktu mulai promo dicek terhadap jam basis data, yaitu fungsi `now()` di PostgreSQL, sebagai satu sumber waktu. Bagas juga memasang peringatan yang berbunyi jika selisih jam sebuah node melebihi 100 ms.
 
 === Jam logis Lamport
 
@@ -252,7 +252,7 @@ Jam Lamport menjamin satu hal. Jika kejadian A menyebabkan kejadian B, nilai A p
   caption: [Jam logis Lamport. Nilainya bukan waktu, melainkan urutan yang konsisten dengan sebab-akibat.],
 ) <kode-10-lamport>
 
-Anda jarang perlu menulis kode ini sendiri. Yang lebih sering terjadi, Anda memakai sistem yang sudah menyediakan urutan. _Offset_ Kafka memberi urutan per partisi. Nomor urut transaksi di basis data memberi urutan per basis data. Memahami jam logis membantu Anda tahu kapan urutan itu bisa dipercaya dan kapan tidak.
+Anda jarang perlu menulis kode ini sendiri. Yang lebih sering terjadi, Anda memakai sistem yang sudah menyediakan urutan. _Offset_ Kafka memberi urutan per partisi. Nomor urut transaksi di basis data memberi urutan per basis data. Yang perlu Anda ingat adalah batasnya. _Offset_ Kafka tidak mengurutkan _event_ di partisi yang berbeda. Karena itu semua _event_ untuk satu pesanan harus memakai kunci yang sama, supaya masuk ke partisi yang sama.
 
 == Idempotensi dan idempotency key
 
@@ -262,7 +262,7 @@ Spesifikasi HTTP menyebut GET, PUT, dan DELETE sebagai metode idempoten. POST ti
 
 Server memperlakukan kunci itu dengan empat aturan:
 
-1. Kunci belum pernah terlihat: catat kunci dengan status "diproses" dan sidik isi permintaan, kerjakan, lalu simpan responsnya.
+1. Kunci belum pernah terlihat: catat kunci dengan status "diproses" dan sidik isi permintaan (_hash_ dari isinya), kerjakan, lalu simpan responsnya.
 2. Kunci sudah selesai dan sidiknya sama: kembalikan respons yang tersimpan tanpa mengerjakan ulang.
 3. Kunci sudah ada tetapi sidiknya berbeda: tolak dengan 422. Klien memakai ulang kunci untuk permintaan lain, dan itu _bug_ di klien.
 4. Kunci masih diproses: jawab 409, dan klien mencoba lagi sebentar kemudian.
@@ -344,7 +344,7 @@ Ada tiga hal yang tidak terlihat di kode ini, tetapi penting di produksi. Pertam
 
 === Mitos exactly-once
 
-Banyak sistem mengiklankan pengiriman _exactly-once_: setiap pesan sampai tepat sekali. Lewat jaringan yang bisa kehilangan pesan, janji ini tidak bisa ditepati. Pengirim yang tidak menerima konfirmasi tidak tahu apakah pesannya hilang atau konfirmasinya yang hilang. Ia harus memilih: kirim ulang dan berisiko ganda, atau tidak mengirim ulang dan berisiko hilang.
+Beberapa produk mengiklankan _exactly-once_, misalnya Kafka dan antrean FIFO di Amazon SQS. Label itu mudah dibaca sebagai janji bahwa setiap pesan sampai tepat sekali. Lewat jaringan yang bisa kehilangan pesan, janji seperti itu tidak bisa ditepati. Pengirim yang tidak menerima konfirmasi tidak tahu apakah pesannya hilang atau konfirmasinya yang hilang. Ia harus memilih: kirim ulang dan berisiko ganda, atau tidak mengirim ulang dan berisiko hilang.
 
 Yang bisa dicapai adalah efek tepat sekali: pengiriman _at-least-once_ ditambah pemrosesan idempoten. Fitur _exactly-once_ di Kafka pun hanya berlaku untuk alur baca, proses, dan tulis yang seluruhnya terjadi di dalam Kafka. Begitu efeknya keluar dari Kafka, misalnya mendebit dompet atau mengirim email, Anda kembali butuh idempotensi seperti di @kode-10-idempotensi atau di konsumen idempoten pada #bab(8).
 
@@ -356,22 +356,22 @@ Raft adalah algoritma konsensus yang dirancang Diego Ongaro dan John Ousterhout 
 
 Mengapa harus mayoritas? Ambil contoh klaster lima node yang terbelah menjadi kelompok dua dan tiga node. Hanya kelompok tiga yang punya mayoritas, sehingga hanya kelompok itu yang boleh memilih _leader_ dan menerima penulisan. Kelompok dua menunggu sampai jaringan pulih. Tanpa aturan mayoritas, kedua kelompok bisa sama-sama memilih _leader_ dan menerima penulisan yang saling bertentangan. Keadaan ini disebut _split brain_, dan memperbaikinya hampir selalu butuh campur tangan manusia. Karena itu klaster konsensus memakai jumlah node ganjil. Klaster empat node hanya tahan satu node mati, sama seperti klaster tiga node, tetapi lebih mahal.
 
-Saran saya sederhana: jangan menulis algoritma konsensus sendiri. Pakai sistem yang sudah menerapkannya dan sudah diuji bertahun-tahun. etcd, tempat Kubernetes menyimpan seluruh keadaannya, memakai Raft. Kafka sejak versi 4.0 hanya memakai mode KRaft, yaitu konsensus berbasis Raft di dalam Kafka sendiri, dan tidak lagi butuh ZooKeeper. Di Lumbung, penjadwal tugas harian memilih satu replika sebagai pelaksana lewat objek Lease milik Kubernetes, yang pada akhirnya bersandar pada etcd. Lease pun bisa kedaluwarsa saat prosesnya tertahan, seperti yang terjadi di insiden berikut.
+Saran saya sederhana: jangan menulis algoritma konsensus sendiri. Pakai sistem yang sudah menerapkannya dan sudah diuji bertahun-tahun. etcd, tempat Kubernetes menyimpan seluruh keadaannya, memakai Raft. Kafka sejak versi 4.0 hanya memakai mode KRaft, yaitu konsensus berbasis Raft di dalam Kafka sendiri, dan tidak lagi butuh ZooKeeper. Di Lumbung, penjadwal tugas harian memilih satu pod sebagai pelaksana lewat objek Lease milik Kubernetes, yang pada akhirnya bersandar pada etcd. Namun kunci apa pun yang punya masa berlaku, entah Lease atau kunci di Redis, bisa kedaluwarsa saat pemegangnya tertahan. Insiden berikut menunjukkan akibatnya.
 
 #insiden(judul: [Pencairan dana pemasok yang terkirim dua kali])[
-  Tugas pencairan dana pemasok berjalan setiap malam di dua replika. Agar hanya satu yang bekerja, tim memakai kunci Redis berumur 60 detik yang terus diperpanjang.
+  Tugas pencairan dana pemasok berjalan setiap malam di dua pod. Agar hanya satu yang bekerja, tim memakai kunci Redis berumur 60 detik yang terus diperpanjang.
 
-  Suatu malam, replika pertama memanggil API bank tanpa _timeout_ dan tertahan 75 detik. Kuncinya kedaluwarsa, dan replika kedua mengambil alih. Saat panggilan bank selesai, replika pertama melanjutkan daftarnya karena merasa masih memegang kunci. Sebanyak 61 pemasok menerima pencairan ganda, dan tim keuangan butuh dua minggu untuk menariknya kembali.
+  Suatu malam, pod pertama memanggil API bank tanpa _timeout_ dan tertahan 75 detik. Kuncinya kedaluwarsa, dan pod kedua mengambil alih. Saat panggilan bank selesai, pod pertama melanjutkan daftarnya karena merasa masih memegang kunci. Sebanyak 61 pemasok menerima pencairan ganda, dan tim keuangan butuh dua minggu untuk menariknya kembali.
 
   Perbaikannya ada tiga. Setiap panggilan ke bank diberi _timeout_. Setiap pengambilan kunci menghasilkan nomor yang selalu naik, disebut _fencing token_, dan tabel pencairan menolak penulisan dengan nomor lebih kecil dari nomor terakhir.#footnote[Martin Kleppmann menjelaskan mengapa kunci terdistribusi tanpa _fencing token_ tidak aman dalam "How to do distributed locking", martin.kleppmann.com, 2016.] Setiap pencairan juga dikirim ke bank dengan kunci idempotensi `id_pemasok` ditambah tanggal.
 ]
 
 #ai-corner(judul: [Panggilan LLM adalah panggilan jaringan yang paling lambat])[
-  Di @tbl-10-latensi, panggilan LLM ada di baris paling bawah. Semua isi bab ini berlaku untuknya, dengan tiga tambahan. Pertama, _timeout_ untuk _streaming_ perlu dipecah (lihat juga #bab(13)). Lumbung memakai tiga batas: token pertama dalam 3 detik, jeda antartoken paling lama 10 detik, dan seluruh jawaban dalam 60 detik. Satu _timeout_ 30 detik tidak bisa membedakan penyedia yang macet dari jawaban panjang yang sedang mengalir.
+  Di @tbl-10-latensi, panggilan LLM ada di baris paling bawah. Semua isi bab ini berlaku untuknya, dengan tiga tambahan. Pertama, _timeout_ untuk _streaming_ perlu dipecah. Lumbung memakai tiga batas: token pertama dalam 4 detik, jeda antartoken paling lama 5 detik, dan seluruh jawaban dalam 60 detik (kodenya ada di #bab(13)). Satu _timeout_ 30 detik tidak bisa membedakan penyedia yang macet dari jawaban panjang yang sedang mengalir.
 
-  Kedua, _tool_ yang dipanggil _agent_ bisa terpanggil dua kali, karena model mengulang panggilan atau orkestrator mencoba ulang setelah _timeout_. _Tool_ yang punya efek, seperti mengajukan pengembalian dana, harus idempoten. Lumbung memakai `ToolCall.id` ditambah id percakapan sebagai kunci idempotensinya (#bab(20)).
+  Kedua, _agent_ adalah program yang membiarkan model memilih dan memanggil fungsi, yang disebut _tool_ (#bab(20)). _Tool_ yang sama bisa terpanggil dua kali, karena orkestrator mencoba ulang setelah _timeout_ atau model meminta aksi yang sama sekali lagi. _Tool_ yang punya efek, seperti mengajukan pengembalian dana, harus idempoten. Kunci idempotensinya perlu berasal dari niat bisnisnya, misalnya id pesanan ditambah jenis aksi. Id panggilan dari model tidak cukup, karena model yang meminta ulang menghasilkan id baru.
 
-  Ketiga, indeks RAG memakai konsistensi _eventual_: kebijakan yang baru diubah baru bisa ditemukan setelah _pipeline ingestion_ selesai. Karena itu jawaban selalu menampilkan tanggal pembaruan dokumen sumbernya.
+  Ketiga, Tanya Lumbung memakai RAG: sebelum menjawab, ia mengambil potongan dokumen yang relevan dari sebuah indeks (#bab(19)). Indeks ini memakai konsistensi _eventual_: kebijakan yang baru diubah baru bisa ditemukan setelah dokumennya diindeks ulang. Karena itu jawaban selalu menampilkan tanggal pembaruan dokumen sumbernya.
 ]
 
 #daftar-periksa(
