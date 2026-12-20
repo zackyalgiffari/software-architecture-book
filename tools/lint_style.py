@@ -132,8 +132,8 @@ def cek_file(path: Path) -> Hasil:
         jumlah = sum(len(re.findall(pola, p, flags=re.I | re.M)) for p in paragraf)
         if jumlah > batas:
             hasil.berat.append(f"'{pola}' muncul {jumlah} kali (batas {batas})")
-    if "!" in teks.replace("!=", ""):
-        hasil.berat.append(f"tanda seru di prosa: {teks.count('!')}")
+    if "!" in teks.replace("!=", "").replace("Release It!", ""):
+        hasil.berat.append(f"tanda seru di prosa: {teks.replace('Release It!', '').count('!')}")
     em = mentah.count("—")
     if em > 2:
         hasil.berat.append(f"tanda pisah panjang (—) {em} kali (batas 2)")

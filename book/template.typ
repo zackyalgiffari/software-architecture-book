@@ -36,8 +36,10 @@
   set page(header: none, footer: none, fill: warna.tinta)
   v(1fr)
   set text(fill: white)
-  text(font: font-sans, size: 11pt, tracking: 3pt, weight: "medium", fill: rgb("#8fd3dd"))[BAGIAN #nomor]
-  v(0.6em)
+  if nomor != "" {
+    text(font: font-sans, size: 11pt, tracking: 3pt, weight: "medium", fill: rgb("#8fd3dd"))[BAGIAN #nomor]
+    v(0.6em)
+  }
   heading(level: 1, numbering: none, supplement: [Bagian Buku], outlined: true, bookmarked: true)[#judul]
   v(1.2em)
   line(length: 30%, stroke: 1.5pt + rgb("#8fd3dd"))
