@@ -152,7 +152,7 @@ Setiap bab berupa satu file `book/chapters/NN-nama.typ` dan mengikuti pola ini:
 
 Tidak ada subbab "Ringkasan" atau "Kesimpulan".
 
-Panjang target: 3.800–4.800 kata prosa per bab (sekitar 10–12 halaman termasuk gambar dan kode).
+Panjang target: 2.800–3.500 kata prosa per bab menurut hitungan `tools/lint_style.py` (sekitar 11–13 halaman termasuk gambar dan kode).
 
 ## 6. Visualisasi
 
