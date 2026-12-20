@@ -368,7 +368,7 @@ Kontrol terakhir yang sering dilupakan adalah kebiasaan memperbarui. Dependensi 
 #ai-corner(judul: [Agent yang memegang kredensial])[
   _Agent_ pengelola stok untuk pemasok (#bab(20)) memanggil API Katalog dan Pemasok lewat _tool_. Cara paling mudah adalah memberinya akun _service_ dengan akses ke stok semua pemasok. Cara ini berbahaya. Satu _prompt_ yang dimanipulasi bisa membuat _agent_ mengubah stok pemasok lain.
 
-  Lumbung menerapkan prinsip hak minimum di tiga tingkat. Pertama, _agent_ bertindak dengan token delegasi milik pemasok yang sedang memakainya, bukan dengan akun _service_ sendiri. Kedua, token itu hanya punya _scope_ `stok:baca` dan `stok:usul`; mengubah harga tidak termasuk. Ketiga, setiap _tool_ punya _scope_ sendiri, dan pemasok harus mengonfirmasi lebih dulu setiap aksi yang mengubah data.
+  Lumbung menerapkan prinsip hak minimum di tiga tingkat. Pertama, _agent_ bertindak dengan token delegasi milik pemasok yang sedang memakainya, bukan dengan akun _service_ sendiri. Kedua, token itu hanya berlaku untuk stok dan harga milik pemasok itu sendiri. Ketiga, setiap _tool_ punya _scope_ sendiri, dan aksi berisiko, seperti mengubah harga atau mengubah stok lebih dari 50%, baru berjalan setelah pemasok menyetujuinya (#bab(20)).
 
   Token juga tidak pernah masuk ke _prompt_. Model hanya memilih _tool_ dan argumennya. Kode di luar model yang menempelkan token saat memanggil API. #bab(22) membahas serangan _prompt injection_ yang membuat aturan ini wajib, bukan pilihan.
 ]

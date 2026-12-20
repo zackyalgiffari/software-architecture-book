@@ -350,7 +350,7 @@ Tes ini tidak menilai apakah sebuah dependensi baik atau buruk. Tes ini hanya me
     [Karakteristik], [Cara mengukur], [Target Tanya Lumbung],
     [Kualitas jawaban], [Persentase jawaban yang benar dan didukung sumber pada himpunan evaluasi 300 pertanyaan (#bab(21))], [Minimal 85%],
     [Waktu token pertama], [p95 waktu dari pertanyaan dikirim sampai token pertama tampil di layar], [Di bawah 1,5 detik],
-    [Biaya per permintaan], [Rata-rata biaya token per pertanyaan, termasuk penulisan ulang kueri dan pencarian (#bab(23))], [Di bawah Rp50],
+    [Biaya per permintaan], [Rata-rata biaya token per pertanyaan, termasuk penulisan ulang kueri dan pencarian (#bab(23))], [Paling banyak Rp80],
     [Kepatuhan format], [Persentase keluaran yang lolos validasi skema Pydantic pada percobaan pertama], [Minimal 99,5%],
   ),
   caption: [Karakteristik khas fitur AI dan target Tanya Lumbung.],
