@@ -334,7 +334,7 @@ Pembersih ini berjalan di server sebagai lapisan kedua. Lapisan pertama ada di _
 
 == Konsumsi tanpa batas
 
-Pada suatu malam di Januari 2026, lalu lintas Tanya Lumbung naik tujuh kali lipat antara pukul 01.00 dan 05.00. Sebuah skrip memakai belasan akun baru untuk mengirim 40.000 pertanyaan: menerjemahkan teks, menulis puisi, meringkas artikel. Tanya Lumbung menjawab sebagian besar, karena tidak ada aturan yang melarang. Biaya malam itu sekitar Rp4,5 juta, hampir tiga kali biaya harian normal.
+Pada suatu malam di Januari 2026, lalu lintas Tanya Lumbung naik tujuh kali lipat antara pukul 01.00 dan 05.00. Sebuah skrip memakai belasan akun baru untuk mengirim 40.000 pertanyaan: menerjemahkan teks, menulis puisi, meringkas artikel. Tanya Lumbung menjawab sebagian besar, karena tidak ada aturan yang melarang. Biaya malam itu sekitar Rp4,5 juta, satu setengah kali biaya Tanya Lumbung dalam sehari biasa.
 
 Serangan seperti ini disebut _denial of wallet_. Tujuannya bukan membuat layanan mati, tetapi menghabiskan uang Anda atau memakai model Anda secara gratis. Pertahanannya berlapis, sama seperti _guardrail_ lainnya:
 

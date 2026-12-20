@@ -270,7 +270,7 @@ class EmbeddingClient(Protocol):
     async def embed(self, texts: list[str]) -> list[list[float]]: ...
 ```
 
-Nama model di contoh memakai alias milik Lumbung, bukan nama produk vendor: `"lumbung-besar"` (model paling mampu, mahal), `"lumbung-sedang"`, `"lumbung-kecil"` (murah dan cepat). Model *gateway* Lumbung (Bab 18) memetakan alias ini ke model vendor yang sedang dipakai. Dengan begitu buku ini tidak cepat usang saat nama model berganti.
+Nama model di contoh memakai alias milik Lumbung, bukan nama produk vendor: `"lumbung-besar"` (model paling mampu, mahal), `"lumbung-sedang"`, `"lumbung-kecil"` (murah dan cepat), dan `"lumbung-lokal"` (model _open-weight_ yang di-_host_ sendiri, Bab 24; tanpa _fallback_ ke API luar karena alasan privasi). Model *gateway* Lumbung (Bab 18) memetakan alias ini ke model vendor yang sedang dipakai. Dengan begitu buku ini tidak cepat usang saat nama model berganti.
 
 ## 11. Jebakan sintaks Typst
 
