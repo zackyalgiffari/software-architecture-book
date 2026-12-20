@@ -83,7 +83,7 @@ def ambil_prosa(teks: str) -> list[str]:
             if not re.search(r"\][^\]]*[a-z]{4,} [a-z]{3,}", b):
                 baris_prosa.append("")
                 continue
-        if re.match(r"^[a-z\-]+\(", b) or re.match(r"^\w[\w\-]*:\s", b) or b.endswith(("(", ",")) and "[" not in b:
+        if re.match(r"^[a-z\-]+\(", b) or re.match(r"^[a-z][\w\-]*:\s", b) or b.endswith(("(", ",")) and "[" not in b:
             baris_prosa.append("")
             continue
         baris_prosa.append(b)
