@@ -121,6 +121,10 @@ Pola di bawah membuat tulisan terdengar seperti keluaran chatbot. `tools/lint_st
 | requirement | kebutuhan | |
 | stakeholder | pemangku kepentingan | |
 | timeout / retry | *timeout* / *retry* (coba ulang) | |
+| error | *error* | jangan "galat" |
+| gateway, API gateway | *gateway*, API *gateway* | "model *gateway*" untuk Bab 18 |
+| browser, mobile | *browser*, *mobile* | |
+| node, pod, repo | tegak | nama objek Kubernetes dan Git |
 | bug, debugging | *bug*, *debugging* | |
 | metrics / trace / tracing | metrik / *trace* / *tracing* | |
 | pipeline | *pipeline* | |
@@ -186,7 +190,7 @@ Lumbung adalah perusahaan fiktif. Semua bab memakai fakta yang sama.
 - **Bisnis**: marketplace bahan pangan. Menghubungkan pemasok (petani, koperasi, distributor kecil) dengan pembeli (rumah tangga, warung, restoran kecil) di kota-kota di Jawa dan Sumatra. Produk: beras, sayur, buah, bumbu, telur, daging.
 - **Linimasa**:
   - 2021: berdiri. 4 engineer, satu *monolith* FastAPI + PostgreSQL, sekitar 2.000 pesanan per hari.
-  - 2023: 30 engineer dalam 5 tim. Sekitar 40.000 pesanan per hari. Kode mulai kusut; pindah ke *modular monolith*. Promo tahunan "Panen Raya" membuat lalu lintas naik 20 kali lipat selama 3 jam.
+  - 2023: 30 engineer dalam 5 tim. Sekitar 40.000 pesanan per hari. Kode mulai kusut; pindah ke *modular monolith*. Promo tahunan "Panen Raya" membuat lalu lintas naik 20 kali lipat selama 3 jam (promo dibuka pukul 20.00).
   - 2024: beberapa modul dipisah menjadi *service*: Pembayaran, Katalog & Pencarian, Pengiriman, Notifikasi. Kafka untuk *event*, Redis untuk *cache*. Berjalan di Kubernetes.
   - 2025–2026: fitur AI. "Tanya Lumbung" (asisten *customer support* berbasis RAG dan *tool calling*), pencarian produk semantik ("bumbu rendang untuk 10 orang"), ringkasan ulasan produk, dan *agent* yang membantu pemasok mengatur stok.
 - **Skala 2026**: 1,2 juta pengguna aktif bulanan, 9.000 pemasok, 120.000 pesanan per hari, puncak 1.800 permintaan per detik di API publik.
