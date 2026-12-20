@@ -196,7 +196,7 @@ Lumbung adalah perusahaan fiktif. Semua bab memakai fakta yang sama.
 - **Skala 2026**: 1,2 juta pengguna aktif bulanan, 9.000 pemasok, 120.000 pesanan per hari, puncak 1.800 permintaan per detik di API publik.
 - **Bounded context**: Katalog, Pesanan, Pembayaran, Pengiriman, Pemasok, Akun, Promo, Notifikasi, Dukungan Pelanggan.
 - **Target kualitas**: checkout p95 < 800 ms, ketersediaan checkout 99,9% per 30 hari, jawaban Tanya Lumbung mulai muncul (token pertama) < 1,5 detik.
-- **Orang** (dipakai sesekali): Rina (*tech lead* tim Pesanan), Bagas (*engineer* platform), Sari (*product manager* Dukungan Pelanggan), Dimas (*AI engineer*). Jangan beri mereka sifat berlebihan; mereka hanya pelaku dalam cerita.
+- **Orang** (dipakai sesekali): Rina (*tech lead* tim Pesanan), Bagas (pemimpin tim platform), Sari (*product manager* Dukungan Pelanggan), Dimas (*AI engineer*). Jangan beri mereka sifat berlebihan; mereka hanya pelaku dalam cerita.
 
 ## 9. Konvensi Typst
 
