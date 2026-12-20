@@ -9,11 +9,11 @@
 
 Pada pertengahan 2022, tiga engineer Lumbung mendapat tugas menulis ulang modul Pesanan dari nol. Kode lamanya sudah sulit diubah, dan tim yakin versi baru bisa selesai dalam empat bulan. Proyek itu diberi nama Pesanan v2.
 
-Empat bulan berlalu, lalu enam. Selama itu modul Pesanan yang lama tetap berubah. Ada aturan promo baru, perhitungan ongkir baru, dan dua metode pembayaran baru. Setiap perubahan harus ditulis dua kali: sekali di kode lama yang melayani pelanggan, sekali lagi di Pesanan v2. Pada bulan ketujuh proyek itu dihentikan. Tidak satu baris pun kode Pesanan v2 pernah melayani pelanggan.
+Empat bulan berlalu, lalu enam. Selama itu modul Pesanan yang lama tetap berubah. Ada aturan promo baru, perhitungan ongkir baru, dan dua metode pembayaran baru. Setiap perubahan harus ditulis dua kali: sekali di kode lama yang melayani pelanggan, sekali lagi di Pesanan v2. Pada bulan ketujuh, Lumbung menghentikan proyek itu. Tidak satu baris pun kode Pesanan v2 pernah melayani pelanggan.
 
 Pada 2024, Lumbung memindahkan perhitungan ongkir dan pelacakan paket dari _monolith_ ke _service_ Pengiriman. Ukuran pekerjaannya mirip, tetapi caranya berbeda. Tidak ada hari peluncuran besar. Setiap minggu sebagian kecil lalu lintas pindah ke jalur baru, dan setiap langkah bisa dibatalkan dalam hitungan menit. Lima bulan kemudian, kode pengiriman di _monolith_ dihapus. Pelanggan tidak menyadari apa pun.
 
-Bab ini membahas cara mengubah arsitektur yang sedang berjalan tanpa menghentikan bisnis. Setelah membacanya, Anda akan bisa menulis _fitness function_ yang menjaga arah perubahan, memindahkan fitur dengan Strangler Fig dan Branch by Abstraction, mencatat utang teknis beserta bunganya, dan menilai kapan menulis ulang memang layak.
+Bab ini membahas cara mengubah arsitektur yang sedang berjalan tanpa menghentikan bisnis. Setelah membacanya, Anda akan bisa menulis _fitness function_ yang menjaga arah perubahan dan memindahkan fitur dengan Strangler Fig dan Branch by Abstraction. Anda juga akan bisa mencatat utang teknis beserta bunganya, dan menilai kapan menulis ulang memang layak.
 
 == Arsitektur yang dirancang untuk berubah
 
@@ -44,8 +44,8 @@ Ford dan rekan-rekannya mengelompokkan _fitness function_ menurut beberapa dimen
   table(
     columns: (0.6fr, 1.6fr, 1.6fr),
     [], [Dipicu], [Berkelanjutan],
-    [Atomik], [Tes batas impor di CI (#bab(1)). Pemeriksa migrasi basis data di @kode-17-migrasi.], [Alert jika p95 pencarian produk melewati 300 ms selama 10 menit. Pemindaian harian dependensi yang punya celah keamanan.],
-    [Gabungan], [Uji beban skala Panen Raya: latensi checkout, tingkat galat, dan ketepatan stok diukur dalam satu skenario.], [Checkout sintetis setiap 5 menit: membuat pesanan uji, membayar, lalu memastikan _event_ sampai di Notifikasi dalam 30 detik.],
+    [Atomik], [Tes batas impor di CI (#bab(1)). Pemeriksa migrasi basis data di @kode-17-migrasi.], [_Alert burn rate_ untuk SLO latensi pencarian produk (#bab(15)). Pemindaian harian dependensi yang punya celah keamanan.],
+    [Gabungan], [Uji beban skala Panen Raya: latensi checkout, tingkat _error_, dan ketepatan stok diukur dalam satu skenario.], [Checkout sintetis setiap menit (#bab(15)): membuat pesanan uji, membayar, lalu memastikan _event_ sampai di Notifikasi dalam 30 detik.],
   ),
   caption: [Jenis _fitness function_ menurut cakupan dan pemicunya, dengan contoh di Lumbung.],
 ) <tbl-17-fitness>
@@ -58,7 +58,7 @@ Jangan hanya mengandalkan _fitness function_ yang dipicu di CI. Banyak pelanggar
 
 Sejak 2024, Lumbung punya satu aturan untuk skema basis data. Kolom dan tabel hanya boleh diubah dengan pola _expand and contract_ (#bab(16)). Kolom tidak boleh dihapus atau diganti nama dalam rilis yang sama dengan kode yang berhenti memakainya. Alasannya, selama _rolling update_ berlangsung, versi lama aplikasi masih berjalan dan masih membaca kolom itu.
 
-Aturan ini dulu hanya tertulis di wiki, dan dua kali dilanggar dalam setahun. @kode-17-migrasi mengubahnya menjadi tes. Tes ini membaca setiap berkas migrasi Alembic dan gagal jika fungsi `upgrade()` berisi operasi yang merusak, kecuali berkas itu ditandai sebagai fase kontrak.
+Aturan ini dulu hanya tertulis di wiki, dan dua kali dilanggar dalam setahun. @kode-17-migrasi mengubahnya menjadi tes. Tes ini mengurai setiap berkas migrasi Alembic dengan modul `ast` Python, yang mengubah kode menjadi pohon sintaks (_abstract syntax tree_, AST). Tes gagal jika fungsi `upgrade()` berisi operasi yang merusak, kecuali berkas itu ditandai sebagai fase kontrak.
 
 #figure(
   ```python
@@ -113,7 +113,7 @@ Aturan ini dulu hanya tertulis di wiki, dan dua kali dilanggar dalam setahun. @k
 
 Penanda `fase = "kontrak"` sengaja dibuat eksplisit. Engineer tetap boleh menghapus kolom, tetapi ia harus menyatakannya. Peninjau lalu tahu bahwa ia perlu mengecek satu hal: apakah fase _expand_ sudah berjalan di produksi minimal satu rilis. Tes ini tidak menggantikan peninjau. Tes ini memastikan peninjau diajak bicara pada saat yang tepat.
 
-Saran saya, mulailah dengan tiga sampai lima _fitness function_ untuk keputusan yang paling sering dilanggar. Jangan mencoba menjaga semua karakteristik sekaligus. Setiap kali ada insiden karena keputusan arsitektur dilanggar, tanyakan apakah pelanggaran itu bisa ditangkap otomatis. Di Lumbung, sebagian besar _fitness function_ lahir dari _post-mortem_.
+Saran saya, mulailah dengan tiga sampai lima _fitness function_ untuk keputusan yang paling sering dilanggar. Jangan mencoba menjaga semua karakteristik sekaligus. Setiap kali ada insiden karena keputusan arsitektur dilanggar, tanyakan apakah pelanggaran itu bisa ditangkap otomatis. Di Lumbung, sebagian besar _fitness function_ lahir dari laporan pascainsiden (_post-mortem_).
 
 == Strangler Fig: mengganti sistem sedikit demi sedikit
 
@@ -123,11 +123,11 @@ Dalam perangkat lunak, sistem baru tumbuh di sekitar sistem lama. Fitur demi fit
 
 @gbr-17-strangler menunjukkan tiga fase pemindahan Pengiriman di Lumbung.
 
-Fase pertama adalah memasang fasad. Fasad adalah lapisan perutean di depan sistem lama. Di Lumbung, fasad berupa aturan rute di API gateway. Pada fase ini semua permintaan masih diteruskan ke _monolith_, sehingga perilaku sistem belum berubah. Yang berubah hanya satu hal: kini ada satu titik tempat lalu lintas bisa dibelokkan.
+Fase pertama adalah memasang fasad. Fasad adalah lapisan perutean di depan sistem lama. Di Lumbung, fasad berupa aturan rute di API _gateway_. Pada fase ini semua permintaan masih diteruskan ke _monolith_, sehingga perilaku sistem belum berubah. Yang berubah hanya satu hal: kini ada satu titik tempat lalu lintas bisa dibelokkan.
 
 Fase kedua memindahkan fitur satu per satu. Tim Pengiriman mulai dari cek ongkir, karena fitur ini hanya membaca data. Rute `/ongkir` dibelokkan ke _service_ baru secara bertahap: 1% lalu lintas, lalu 10%, 50%, dan 100% dalam tiga minggu. Membatalkan satu langkah cukup dengan menurunkan persentase di fasad, tanpa merilis kode. Fitur yang menulis data, seperti pembuatan resi, dipindahkan belakangan.
 
-Fase ketiga menghapus kode lama. Semua rute pengiriman sudah mengarah ke _service_ baru selama dua minggu tanpa masalah. Setelah itu modul pengiriman di _monolith_ dihapus. Fasad tetap ada sebagai bagian biasa dari API gateway.
+Fase ketiga menghapus kode lama. Semua rute pengiriman sudah mengarah ke _service_ baru selama dua minggu tanpa masalah. Setelah itu modul pengiriman di _monolith_ dihapus. Fasad tetap ada sebagai bagian biasa dari API _gateway_.
 
 #gambar(
   arsitektur(
@@ -162,7 +162,7 @@ Ada satu peringatan dari pengalaman. Sembilan puluh persen pertama pemindahan se
 
 == Branch by Abstraction, parallel run, dan dark launch
 
-Strangler Fig bekerja baik jika fitur bisa dibelokkan di tingkat permintaan HTTP. Tidak semua bagian sistem bisa dipisahkan dengan cara itu. Fungsi `hitung_ongkir()` di Lumbung dipanggil dari proses checkout, keranjang, dan halaman produk. Tidak ada _endpoint_ yang bisa dibelokkan. Yang ada hanya panggilan fungsi di dalam _monolith_.
+Strangler Fig bekerja baik jika fitur bisa dibelokkan di tingkat permintaan HTTP. Tidak semua bagian sistem bisa dipisahkan dengan cara itu. Rute `/ongkir` memang sudah dibelokkan di fasad, tetapi proses checkout, keranjang, dan halaman produk di dalam _monolith_ juga memanggil fungsi `hitung_ongkir()` secara langsung. Panggilan itu tidak pernah lewat fasad, sehingga tidak ada yang bisa dibelokkan di sana.
 
 Untuk kasus seperti ini ada pola bernama Branch by Abstraction. Namanya menyindir cara yang lebih sering dipakai: membuat _branch_ Git yang hidup berbulan-bulan, lalu menggabungkannya dalam satu _merge_ besar yang menyakitkan. Branch by Abstraction membuat "cabang" di dalam kode, di balik sebuah antarmuka. Semua orang tetap bekerja di _branch_ utama. @gbr-17-bba menunjukkan empat langkahnya.
 
@@ -204,7 +204,7 @@ Selama langkah ketiga, dua implementasi hidup berdampingan. Ada dua teknik yang 
 
 === Parallel run
 
-_Parallel run_ menjalankan implementasi lama dan baru untuk permintaan yang sama, membandingkan hasilnya, lalu tetap memakai hasil implementasi lama. Pengguna tidak terdampak. Tim mendapat data nyata tentang seberapa sering implementasi baru memberi hasil berbeda. Pustaka Scientist dari GitHub dibangun di atas ide yang sama. @kode-17-paralel menunjukkan versi sederhananya untuk ongkir.
+_Parallel run_ menjalankan implementasi lama dan baru untuk permintaan yang sama, membandingkan hasilnya, lalu tetap memakai hasil implementasi lama. Pengguna tidak terdampak. Tim mendapat data nyata tentang seberapa sering implementasi baru memberi hasil berbeda. GitHub membangun pustaka Scientist di atas ide yang sama. @kode-17-paralel menunjukkan versi sederhananya untuk ongkir.
 
 #figure(
   ```python
@@ -256,13 +256,13 @@ _Parallel run_ menjalankan implementasi lama dan baru untuk permintaan yang sama
   caption: [_Parallel run_ untuk perhitungan ongkir. Pengguna selalu menerima hasil lama; implementasi baru hanya dibandingkan.],
 ) <kode-17-paralel>
 
-Ada tiga detail yang penting di kode itu. Implementasi baru berjalan di latar belakang, sehingga latensinya tidak menambah waktu tunggu pengguna. Ada _timeout_ 2 detik dan penanganan galat, sehingga _service_ baru yang bermasalah tidak merusak apa pun. Porsi permintaan yang dibandingkan bisa diatur, karena menjalankan dua implementasi berarti menggandakan beban.
+Ada tiga detail yang penting di kode itu. Implementasi baru berjalan di latar belakang, sehingga latensinya tidak menambah waktu tunggu pengguna. Ada _timeout_ 2 detik dan penanganan _error_, sehingga _service_ baru yang bermasalah tidak merusak apa pun. Porsi permintaan yang dibandingkan bisa diatur, karena menjalankan dua implementasi berarti menggandakan beban.
 
-Dalam dua minggu pertama, perbandingan ini menemukan selisih di 3,1% permintaan. Penyebab terbesarnya pembulatan. Kode lama membulatkan berat ke atas per kilogram, sedangkan _service_ baru per 100 gram. Tim Pengiriman memutuskan mengikuti perilaku lama dulu. Perubahan aturan pembulatan diperlakukan sebagai keputusan bisnis terpisah. Selisih turun ke 0,02% sebelum _flag_ dinyalakan untuk pelanggan pertama.
+Dalam dua minggu pertama, perbandingan ini menemukan selisih di 3,1% permintaan. Penyebab terbesarnya pembulatan. Kode lama membulatkan berat ke atas per kilogram, sedangkan _service_ baru per 100 gram. Tim Pengiriman memutuskan mengikuti perilaku lama dulu. Perubahan aturan pembulatan menjadi keputusan bisnis terpisah. Selisih turun ke 0,02% sebelum _flag_ dinyalakan untuk pelanggan pertama.
 
 === Dark launch
 
-_Dark launch_ mirip dengan _parallel run_, tetapi tujuannya lain. Jalur baru dijalankan di produksi dengan lalu lintas nyata, dan hasilnya tidak ditampilkan ke pengguna. Yang diuji adalah perilaku di bawah beban nyata: latensi, pemakaian memori, dan jumlah koneksi ke basis data. Kebenaran hasil tidak selalu dibandingkan.
+_Dark launch_ mirip dengan _parallel run_, tetapi tujuannya lain. Tim menjalankan jalur baru di produksi dengan lalu lintas nyata, tetapi tidak menampilkan hasilnya ke pengguna. Yang diuji adalah perilaku di bawah beban nyata: latensi, pemakaian memori, dan jumlah koneksi ke basis data. Kebenaran hasil tidak selalu dibandingkan.
 
 Kedua teknik ini punya jebakan yang sama, dan Lumbung belajar dari kejadian berikut.
 
@@ -277,7 +277,7 @@ Kedua teknik ini punya jebakan yang sama, dan Lumbung belajar dari kejadian beri
 #ai-corner(judul: [Mengganti model adalah migrasi])[
   Bagi Dimas, _AI engineer_ di Lumbung, situasi paling mirip Strangler Fig muncul setiap kali vendor merilis model baru. Memindahkan alias `lumbung-sedang` ke model lain terlihat seperti mengubah satu baris konfigurasi di model _gateway_ (#bab(18)). Dampaknya menyebar ke semua fitur: gaya jawaban berubah, format JSON sesekali rusak, latensi dan biaya bergeser.
 
-  Lumbung memperlakukan pergantian model sebagai migrasi yang dijaga _fitness function_ gabungan. Sebelum alias dipindahkan, model baru harus lolos himpunan evaluasi jawaban (#bab(21)) dengan empat syarat sekaligus. Skor kualitas rata-rata tidak boleh lebih rendah dari model lama. Kepatuhan format JSON minimal 99,5%. Waktu token pertama p95 di bawah 1,5 detik. Biaya per jawaban tidak naik lebih dari 10%. Setelah lolos, model baru menjalani _parallel run_: 5% pertanyaan dijawab juga oleh model baru di latar belakang, lalu jawabannya dinilai tanpa ditampilkan. Baru setelah itu lalu lintas dipindahkan bertahap.
+  Lumbung memperlakukan pergantian model sebagai migrasi yang dijaga _fitness function_ gabungan. Sebelum alias dipindahkan, model baru harus lolos himpunan evaluasi jawaban (#bab(21)) dengan empat syarat sekaligus. Skor kualitas rata-rata tidak boleh lebih rendah dari model lama. Kepatuhan format JSON minimal 99,5%. Waktu token pertama p95 di bawah 1,5 detik. Biaya per jawaban tidak naik lebih dari 10%. Setelah lolos, model baru menjalani _parallel run_: ia ikut menjawab 5% pertanyaan di latar belakang, lalu jawabannya dinilai tanpa ditampilkan. Baru setelah itu lalu lintas dipindahkan bertahap.
 ]
 
 == Utang teknis
@@ -344,9 +344,9 @@ Lapisan tengah paling banyak berubah saat Lumbung pindah ke _microservices_. Di 
 
 === Tes kontrak
 
-Penggantinya adalah tes kontrak. Idenya, setiap sisi menguji dirinya sendiri terhadap kontrak yang disepakati, alih-alih menguji dua _service_ bersama-sama. Dalam pola _consumer-driven contract_, pemakai _service_ menuliskan apa yang ia butuhkan.#footnote[Ian Robinson, "Consumer-Driven Contracts: A Service Evolution Pattern", martinfowler.com, 2006.]
+Penggantinya adalah tes kontrak (#bab(11)). Alih-alih menguji dua _service_ bersama-sama, setiap sisi menguji dirinya sendiri terhadap kontrak yang disepakati. Dalam pola _consumer-driven contract_, pemakai _service_ menuliskan apa yang ia butuhkan, lalu tes itu berjalan di _pipeline_ penyedia.
 
-Checkout memakai _endpoint_ `/ongkir`. Tim Checkout menulis kontrak bahwa mereka butuh _field_ `biaya` berupa bilangan bulat dan `estimasi_hari` berupa angka. Kontrak itu dijalankan di CI tim Pengiriman. Jika tim Pengiriman mengganti nama `biaya`, CI mereka gagal sebelum perubahan itu sampai ke Checkout. Pact adalah alat yang paling dikenal untuk pola ini.
+Checkout memakai _endpoint_ `/ongkir`. Tim Pesanan, pemilik checkout, menulis kontrak bahwa mereka butuh _field_ `biaya` berupa bilangan bulat dan `estimasi_hari` berupa angka. Kontrak itu berjalan di CI tim Pengiriman. Jika tim Pengiriman mengganti nama `biaya`, CI mereka gagal sebelum perubahan itu sampai ke checkout.
 
 === Tes arsitektur
 

@@ -8,17 +8,17 @@ Pada Oktober 2024, seorang peneliti keamanan mengirim email ke alamat pelaporan 
 
 Celah itu sudah ada sejak 2021. API memeriksa bahwa pemanggil sudah login, tetapi tidak memeriksa apakah pesanan itu miliknya. Semua tes otomatis memakai akun pemilik pesanan, sehingga celah itu tidak pernah terlihat. Rina dan timnya menutupnya dalam dua jam. Pertanyaan yang lebih sulit datang sesudahnya: berapa banyak celah serupa yang belum ditemukan, dan bagaimana menemukannya lebih dulu daripada orang lain?
 
-Keamanan sering diperlakukan sebagai daftar alat: pasang _firewall_, aktifkan HTTPS, jalankan pemindai. Alat itu perlu, tetapi tidak menjawab pertanyaan tadi. Keamanan yang bertahan lama datang dari keputusan arsitektur. Keputusan itu menyangkut letak batas kepercayaan, siapa yang memeriksa identitas, di mana izin diputuskan, dan data apa yang benar-benar perlu disimpan.
+Banyak tim memperlakukan keamanan sebagai daftar alat: pasang _firewall_, aktifkan HTTPS, jalankan pemindai. Alat itu perlu, tetapi tidak menjawab pertanyaan tadi. Keamanan yang bertahan lama datang dari keputusan arsitektur. Keputusan itu menyangkut letak batas kepercayaan, siapa yang memeriksa identitas, di mana izin diputuskan, dan data apa yang benar-benar perlu disimpan.
 
-Setelah bab ini, Anda akan bisa memetakan ancaman pada sebuah alur dengan STRIDE, memilih alur autentikasi untuk pengguna dan untuk _service_, merancang pemeriksaan izin yang tidak bocor, serta mengelola rahasia, data pribadi, dan dependensi dengan lebih disiplin.
+Setelah bab ini, Anda akan bisa memetakan ancaman pada sebuah alur dengan STRIDE dan memilih alur autentikasi untuk pengguna maupun _service_. Anda juga akan bisa merancang pemeriksaan izin yang tidak bocor, serta mengelola rahasia, data pribadi, dan dependensi dengan lebih disiplin.
 
 == Mulai dari ancaman, bukan dari alat
 
-_Threat modeling_ adalah kegiatan terstruktur untuk mencari apa yang bisa salah pada sebuah desain, sebaiknya sebelum desain itu dibangun. Adam Shostack merumuskannya menjadi empat pertanyaan: apa yang sedang kita bangun, apa yang bisa salah, apa yang akan kita lakukan, dan apakah hasilnya sudah cukup baik.#footnote[Adam Shostack, _Threat Modeling: Designing for Security_, Wiley, 2014.] Pertanyaan pertama dijawab dengan gambar. Pertanyaan kedua dijawab dengan daftar ancaman yang disusun secara sistematis.
+_Threat modeling_ adalah kegiatan terstruktur untuk mencari apa yang bisa salah pada sebuah desain, sebaiknya sebelum desain itu dibangun. Adam Shostack merumuskannya menjadi empat pertanyaan: apa yang sedang kita bangun, apa yang bisa salah, apa yang akan kita lakukan, dan apakah hasilnya sudah cukup baik.#footnote[Adam Shostack, _Threat Modeling: Designing for Security_, Wiley, 2014.] Jawaban pertanyaan pertama berupa gambar. Jawaban pertanyaan kedua berupa daftar ancaman yang disusun secara sistematis.
 
-Gambar yang biasa dipakai adalah diagram aliran data (_data flow diagram_, DFD). Isinya proses, penyimpanan data, pihak luar, dan aliran data di antara semuanya. Satu unsur lagi paling penting: batas kepercayaan (_trust boundary_). Batas kepercayaan adalah garis tempat tingkat kepercayaan berubah. Data yang melintasi garis ini tidak boleh dipercaya begitu saja dan harus diperiksa ulang oleh penerimanya.
+Gambar yang lazim adalah diagram aliran data (_data flow diagram_, DFD). Isinya proses, penyimpanan data, pihak luar, dan aliran data di antara semuanya. Satu unsur lagi paling penting: batas kepercayaan (_trust boundary_). Batas kepercayaan adalah garis tempat tingkat kepercayaan berubah. Penerima data yang melintasi garis ini tidak boleh langsung memercayainya dan harus memeriksanya ulang.
 
-@gbr-14-dfd menunjukkan alur checkout Lumbung dengan tiga batas kepercayaan. B1 memisahkan internet dari sistem Lumbung. Semua yang datang dari aplikasi pelanggan bisa saja dipalsukan, termasuk harga, jumlah barang, dan token. B2 mengelilingi zona Pembayaran, tempat data tagihan dan token pembayaran disimpan dengan aturan akses yang lebih ketat. B3 memisahkan Lumbung dari penyedia pembayaran, termasuk _webhook_ yang masuk dari sana.
+@gbr-14-dfd menunjukkan alur checkout Lumbung dengan tiga batas kepercayaan. B1 memisahkan internet dari sistem Lumbung. Semua yang datang dari aplikasi pelanggan bisa saja dipalsukan, termasuk harga, jumlah barang, dan token. B2 mengelilingi zona Pembayaran, tempat Lumbung menyimpan data tagihan dan token pembayaran dengan aturan akses yang lebih ketat. B3 memisahkan Lumbung dari penyedia pembayaran, termasuk _webhook_ yang masuk dari sana.
 
 #let garis-batas = (paint: rgb("#b42318"), thickness: 0.9pt, dash: "dashed")
 #let label-batas(t) = text(fill: rgb("#b42318"), weight: "bold", t)
@@ -53,7 +53,7 @@ Gambar yang biasa dipakai adalah diagram aliran data (_data flow diagram_, DFD).
 
 === STRIDE: daftar ancaman yang sistematis
 
-Tanpa kerangka, sesi _threat modeling_ cenderung berputar pada ancaman yang sedang ramai dibicarakan. STRIDE membantu supaya tidak ada kategori yang terlewat. Kerangka ini dibuat Loren Kohnfelder dan Praerit Garg di Microsoft pada 1999.#footnote[Loren Kohnfelder dan Praerit Garg, "The Threats to Our Products", Microsoft, 1999.] Setiap hurufnya mewakili satu jenis ancaman, dan setiap jenis melanggar satu sifat keamanan. @tbl-14-stride menerapkannya pada alur checkout.
+Tanpa kerangka, sesi _threat modeling_ cenderung berputar pada ancaman yang sedang ramai dibicarakan. STRIDE membantu supaya tidak ada kategori yang terlewat. Loren Kohnfelder dan Praerit Garg menyusun kerangka ini di Microsoft pada 1999.#footnote[Loren Kohnfelder dan Praerit Garg, "The Threats to Our Products", Microsoft, 1999.] Setiap hurufnya mewakili satu jenis ancaman, dan setiap jenis melanggar satu sifat keamanan. @tbl-14-stride menerapkannya pada alur checkout.
 
 #figure(
   table(
@@ -62,8 +62,8 @@ Tanpa kerangka, sesi _threat modeling_ cenderung berputar pada ancaman yang seda
     [_Spoofing_ (pemalsuan identitas)], [Autentikasi], [Penyerang memakai token curian untuk checkout atas nama orang lain. _Webhook_ palsu berbunyi "pembayaran berhasil".], [Token berumur pendek. Tanda tangan HMAC pada _webhook_.],
     [_Tampering_ (pengubahan data)], [Integritas], [Klien mengubah harga atau diskon di badan permintaan.], [Harga dihitung ulang di server. Klien hanya mengirim id produk dan jumlah.],
     [_Repudiation_ (penyangkalan)], [Nirsangkal], [Petugas mengubah status pembayaran secara manual, lalu menyangkal.], [Log audit yang tidak bisa diubah: siapa, apa, kapan.],
-    [_Information disclosure_ (kebocoran)], [Kerahasiaan], [Pesanan orang lain terbaca dengan mengganti id. Pesan galat menampilkan isi kueri SQL.], [Cek kepemilikan objek. Pesan galat generik.],
-    [_Denial of service_], [Ketersediaan], [Bot membuat ribuan keranjang dan menahan stok promo.], [Batas laju per akun (#bab(13)). Batas waktu penahanan stok.],
+    [_Information disclosure_ (kebocoran)], [Kerahasiaan], [Pesanan orang lain terbaca dengan mengganti id. Pesan _error_ menampilkan isi kueri SQL.], [Cek kepemilikan objek. Pesan _error_ generik.],
+    [_Denial of service_ (pelumpuhan layanan)], [Ketersediaan], [Bot membuat ribuan keranjang dan menahan stok promo.], [Batas laju per akun (#bab(13)). Batas waktu penahanan stok.],
     [_Elevation of privilege_ (naik hak)], [Otorisasi], [Pengguna biasa memanggil _endpoint_ admin untuk pengembalian dana.], [Otorisasi di setiap _endpoint_, bukan hanya di UI.],
   ),
   caption: [STRIDE diterapkan pada alur checkout Lumbung.],
@@ -71,7 +71,7 @@ Tanpa kerangka, sesi _threat modeling_ cenderung berputar pada ancaman yang seda
 
 Cara Lumbung menjalankannya sederhana. Setiap desain yang menyentuh batas kepercayaan mendapat satu sesi 60 sampai 90 menit bersama satu orang dari tim keamanan. Tim menelusuri setiap aliran yang melintasi batas, lalu menanyakan keenam huruf STRIDE pada aliran itu. Hasilnya berupa daftar ancaman beserta keputusannya: diatasi, diterima dengan alasan tertulis, atau dialihkan ke pihak lain, misalnya penyedia pembayaran.
 
-Tidak semua ancaman harus diatasi. Yang penting, risiko yang diterima dicatat dan disetujui pemilik produk, bukan dibiarkan karena tidak ada yang melihatnya. Celah pesanan di awal bab termasuk kategori _information disclosure_ pada aliran yang melintasi B1. Sesi pertama seperti ini kemungkinan besar akan menemukannya pada 2021.
+Tidak semua ancaman harus diatasi. Yang penting, pemilik produk mencatat dan menyetujui setiap risiko yang diterima. Risiko tidak boleh lolos hanya karena tidak ada yang melihatnya. Celah pesanan di awal bab termasuk kategori _information disclosure_ pada aliran yang melintasi B1. Seandainya Lumbung menjalankan satu sesi seperti ini pada 2021, celah itu kemungkinan besar sudah ketahuan saat itu.
 
 Model ancaman juga bukan dokumen sekali jadi. Lumbung menyimpannya di repositori, di samping ADR (#bab(4)), dan membukanya lagi setiap kali ada aliran data baru yang melintasi batas kepercayaan. Contohnya adalah menambah penyedia pembayaran, membuka API untuk mitra, atau mengirim data pelanggan ke penyedia LLM. Perubahan di dalam satu zona, seperti menambah kolom di tabel Pesanan, biasanya tidak butuh sesi baru.
 
@@ -79,19 +79,19 @@ Model ancaman juga bukan dokumen sekali jadi. Lumbung menyimpannya di repositori
 
 Selama bertahun-tahun, keamanan jaringan memakai model benteng dan parit. Semua yang ada di luar dicurigai. Semua yang sudah masuk ke jaringan internal dipercaya. Di Lumbung 2024, model ini berarti _service_ di dalam klaster Kubernetes saling memanggil tanpa autentikasi, dengan alasan "toh hanya bisa diakses dari dalam".
 
-Masalahnya, "dari dalam" mencakup banyak hal: setiap pod, setiap pustaka pihak ketiga yang berjalan di pod itu, dan setiap engineer yang punya akses ke klaster. Begitu satu komponen jebol, penyerang bisa berpindah ke mana saja. Perpindahan ini disebut _lateral movement_. Ada juga cara bocor yang lebih membosankan, seperti insiden berikut.
+Masalahnya, "dari dalam" mencakup banyak hal: setiap pod, setiap pustaka pihak ketiga yang berjalan di pod itu, dan setiap engineer yang punya akses ke klaster. Begitu penyerang menguasai satu komponen, ia bisa berpindah ke komponen lain. Perpindahan ini disebut _lateral movement_. Ada juga cara bocor yang lebih membosankan, seperti insiden berikut.
 
 #insiden(judul: [Endpoint internal yang ternyata publik])[
-  _Service_ Pesanan punya _endpoint_ `/internal/pesanan/{id}` untuk dipakai _service_ Notifikasi. _Endpoint_ ini tidak memeriksa token sama sekali, karena dianggap hanya bisa dijangkau dari dalam klaster.
+  _Service_ Pesanan punya _endpoint_ `/internal/pesanan/{id}` untuk dipakai _service_ Notifikasi. _Endpoint_ ini tidak memeriksa token sama sekali, karena tim menganggapnya hanya bisa dijangkau dari dalam klaster.
 
-  Pada Agustus 2024, seorang engineer menyederhanakan aturan Ingress dengan satu pola yang meneruskan semua jalur ke Pesanan. Sejak saat itu `/internal/...` ikut terbuka ke internet. Selama sembilan hari tidak ada yang sadar. Bagas menemukannya saat memeriksa log Ingress dan melihat ribuan permintaan ke jalur `/internal` dari alamat IP luar.
+  Pada Agustus 2024, seorang engineer menyederhanakan aturan Ingress, yaitu aturan Kubernetes yang meneruskan permintaan HTTP dari internet ke _service_ di dalam klaster. Ia menggantinya dengan satu pola yang meneruskan semua jalur ke Pesanan. Sejak saat itu `/internal/...` ikut terbuka ke internet. Selama sembilan hari tidak ada yang sadar. Bagas menemukannya saat memeriksa log Ingress dan melihat ribuan permintaan ke jalur `/internal` dari alamat IP luar.
 
   Perbaikan cepatnya adalah memblokir jalur itu di Ingress. Perbaikan sebenarnya butuh tiga bulan: setiap _service_ wajib memeriksa identitas pemanggil, termasuk pemanggil dari dalam klaster.
 ]
 
-Prinsip yang dipakai Lumbung setelah insiden itu disebut _zero trust_. NIST merumuskannya dalam SP 800-207: tidak ada kepercayaan otomatis berdasarkan lokasi jaringan.#footnote[Scott Rose, Oliver Borchert, Stu Mitchell, dan Sean Connelly, _Zero Trust Architecture_, NIST Special Publication 800-207, 2020.] Setiap permintaan ke sumber daya diautentikasi dan diotorisasi, setiap kali, dengan hak sekecil mungkin. Permintaan dari pod sebelah diperlakukan sama curiganya dengan permintaan dari internet.
+Setelah insiden itu, Lumbung memegang prinsip _zero trust_. NIST merumuskannya dalam SP 800-207: tidak ada kepercayaan otomatis berdasarkan lokasi jaringan.#footnote[Scott Rose, Oliver Borchert, Stu Mitchell, dan Sean Connelly, _Zero Trust Architecture_, NIST Special Publication 800-207, 2020.] Setiap permintaan ke sumber daya diautentikasi dan diotorisasi, setiap kali, dengan hak sekecil mungkin. Setiap _service_ memperlakukan permintaan dari pod sebelah sama curiganya dengan permintaan dari internet.
 
-NIST memisahkan dua peran. _Policy Decision Point_ (PDP) memutuskan apakah sebuah permintaan boleh lewat. _Policy Enforcement Point_ (PEP) menjalankan keputusan itu, misalnya API gateway atau _sidecar_ yang berjalan di samping setiap _service_. @gbr-14-zero-trust menunjukkan hubungan keduanya.
+NIST memisahkan dua peran. _Policy Decision Point_ (PDP) memutuskan apakah sebuah permintaan boleh lewat. _Policy Enforcement Point_ (PEP) menjalankan keputusan itu, misalnya API _gateway_ atau _sidecar_ yang berjalan di samping setiap _service_. @gbr-14-zero-trust menunjukkan hubungan keduanya.
 
 #gambar(
   arsitektur(
@@ -112,29 +112,29 @@ NIST memisahkan dua peran. _Policy Decision Point_ (PDP) memutuskan apakah sebua
   label: <gbr-14-zero-trust>,
 )
 
-_Zero trust_ bukan produk yang dibeli. Ia arah yang dituju sedikit demi sedikit. Lumbung memulainya dari _service_ yang memegang data paling sensitif, yaitu Pembayaran dan Akun.
+_Zero trust_ bukan produk yang bisa Anda beli. Ia arah yang Anda tuju sedikit demi sedikit. Lumbung memulainya dari _service_ yang memegang data paling sensitif, yaitu Pembayaran dan Akun.
 
 === Identitas untuk service
 
-Agar setiap panggilan antar-_service_ bisa diautentikasi, setiap _service_ butuh identitas. Alamat IP bukan identitas yang baik. Di Kubernetes, pod datang dan pergi, dan alamat IP-nya dipakai ulang oleh pod lain.
+Agar setiap panggilan antar-_service_ bisa diautentikasi, setiap _service_ butuh identitas. Alamat IP bukan identitas yang baik. Di Kubernetes, pod datang dan pergi, dan pod lain bisa memakai ulang alamat IP-nya.
 
-Solusi yang umum adalah identitas beban kerja (_workload identity_): identitas yang melekat pada _service_, bukan pada mesin atau alamatnya. Standar SPIFFE menuliskannya sebagai URI, misalnya `spiffe://lumbung.id/ns/produksi/sa/pesanan`. Identitas itu dibawa dalam sertifikat X.509 berumur pendek. Dengan mTLS (_mutual TLS_), kedua pihak saling menunjukkan sertifikat. Pembayaran tahu bahwa pemanggilnya benar-benar Pesanan, dan Pesanan tahu bahwa ia benar-benar bicara dengan Pembayaran.
+Solusi yang umum adalah identitas beban kerja (_workload identity_): identitas yang melekat pada _service_, bukan pada mesin atau alamatnya. Standar SPIFFE menuliskannya sebagai URI, misalnya `spiffe://lumbung.id/ns/produksi/sa/pesanan`. Sertifikat X.509 berumur pendek membawa identitas itu. Dengan mTLS (_mutual TLS_), kedua pihak saling menunjukkan sertifikat. Pembayaran tahu bahwa pemanggilnya benar-benar Pesanan, dan Pesanan tahu bahwa ia benar-benar bicara dengan Pembayaran.
 
-Mengelola sertifikat untuk puluhan _service_ secara manual tidak realistis. Lumbung memakai _service mesh_ yang menerbitkan dan memutar sertifikat setiap 24 jam secara otomatis. Di atasnya dipasang aturan sederhana, misalnya Pembayaran hanya menerima panggilan dari Pesanan dan Promo. Harganya ada dua. Setiap lompatan antar-_service_ bertambah sekitar 1 sampai 2 ms di klaster Lumbung, dan tim platform harus mengoperasikan satu komponen besar lagi.
+Mengelola sertifikat untuk puluhan _service_ secara manual tidak realistis. Lumbung memakai _service mesh_: lapisan _sidecar_ di samping setiap _service_ yang mengurus koneksi antar-_service_, termasuk mTLS. _Service mesh_ ini menerbitkan dan merotasi sertifikat setiap 24 jam secara otomatis. Di atasnya, tim platform memasang aturan sederhana, misalnya Pembayaran hanya menerima panggilan dari Pesanan dan Promo. Harganya ada dua. Setiap lompatan antar-_service_ bertambah sekitar 1 sampai 2 ms di klaster Lumbung, dan tim platform harus mengoperasikan satu komponen besar lagi.
 
-Identitas _service_ saja belum cukup. Saat Pesanan memanggil Pembayaran atas permintaan seorang pelanggan, Pembayaran juga perlu tahu pelanggan mana yang diwakili. Tanpa itu, Pesanan bisa menjadi _confused deputy_: _service_ berhak tinggi yang tertipu bertindak untuk pemanggil yang tidak berhak. Lumbung meneruskan token pengguna di setiap panggilan, sehingga Pembayaran memeriksa dua hal: _service_ mana yang memanggil, dan atas nama siapa.
+Identitas _service_ saja belum cukup. Saat Pesanan memanggil Pembayaran atas permintaan seorang pelanggan, Pembayaran juga perlu tahu pelanggan mana yang diwakili. Tanpa itu, Pesanan bisa menjadi _confused deputy_: _service_ berhak tinggi yang tertipu untuk bertindak atas nama pemanggil yang tidak berhak, misalnya membatalkan pembayaran milik pelanggan lain. Lumbung meneruskan token pengguna di setiap panggilan, sehingga Pembayaran memeriksa dua hal: _service_ mana yang memanggil, dan atas nama siapa.
 
 == Autentikasi pengguna dengan OAuth 2.0 dan OpenID Connect
 
 Autentikasi menjawab pertanyaan "siapa Anda?". Otorisasi menjawab "apa yang boleh Anda lakukan?". Keduanya sering tercampur dalam satu fungsi, padahal kegagalannya berbeda. Celah pesanan di awal bab bukan masalah autentikasi, karena pemanggilnya memang pengguna yang sah. Masalahnya ada di otorisasi.
 
-OAuth 2.0 adalah kerangka untuk mendelegasikan akses.#footnote[Dick Hardt (ed.), "The OAuth 2.0 Authorization Framework", RFC 6749, 2012.] Aplikasi tidak pernah melihat kata sandi pengguna. Aplikasi menerima _access token_ dari server otorisasi, lalu memakai token itu untuk memanggil API. OAuth sendiri tidak memberi tahu aplikasi siapa penggunanya. Itu tugas OpenID Connect (OIDC), lapisan di atas OAuth yang menambahkan _ID token_ berisi identitas pengguna.
+OAuth 2.0 adalah kerangka untuk mendelegasikan akses: pengguna mengizinkan sebuah aplikasi memanggil API atas namanya tanpa menyerahkan kata sandi.#footnote[Dick Hardt (ed.), "The OAuth 2.0 Authorization Framework", RFC 6749, 2012.] Hanya server otorisasi yang melihat kata sandi. Server otorisasi adalah layanan yang memeriksa login dan menerbitkan token; di Lumbung alamatnya `akun.lumbung.id`. Aplikasi menerima _access token_ dari server otorisasi, lalu memakai token itu untuk memanggil API. OAuth sendiri tidak memberi tahu aplikasi siapa penggunanya. Itu tugas OpenID Connect (OIDC), lapisan di atas OAuth yang menambahkan _ID token_ berisi identitas pengguna.
 
 === Authorization code dengan PKCE
 
-Aplikasi mobile dan aplikasi yang berjalan di browser tidak bisa menyimpan rahasia. Siapa pun bisa membongkar aplikasi mobile dan membaca isinya. Karena itu, alur yang dianjurkan untuk aplikasi seperti ini adalah _authorization code_ dengan PKCE (_Proof Key for Code Exchange_).#footnote[Nat Sakimura, John Bradley, dan Naveen Agarwal, "Proof Key for Code Exchange by OAuth Public Clients", RFC 7636, 2015.] Pedoman keamanan OAuth terbaru bahkan menganjurkan PKCE untuk semua jenis klien.#footnote[Torsten Lodderstedt, John Bradley, Andrey Labunets, dan Daniel Fett, "Best Current Practice for OAuth 2.0 Security", RFC 9700, 2025.]
+Aplikasi _mobile_ dan aplikasi yang berjalan di _browser_ tidak bisa menyimpan rahasia klien (_client secret_) dengan aman. Siapa pun bisa membongkar aplikasi _mobile_ dan membaca isinya. Karena itu, aplikasi seperti ini memakai alur _authorization code_ dengan PKCE (_Proof Key for Code Exchange_).#footnote[Nat Sakimura, John Bradley, dan Naveen Agarwal, "Proof Key for Code Exchange by OAuth Public Clients", RFC 7636, 2015.] Pedoman keamanan OAuth terbaru bahkan menganjurkan PKCE untuk semua jenis klien.#footnote[Torsten Lodderstedt, John Bradley, Andrey Labunets, dan Daniel Fett, "Best Current Practice for OAuth 2.0 Security", RFC 9700, 2025.]
 
-@gbr-14-pkce menunjukkan alurnya. Sebelum mulai, aplikasi membuat string acak bernama `code_verifier` dan menghitung _hash_-nya, yaitu `code_challenge`. Hanya `code_challenge` yang dikirim di awal. Saat menukar _authorization code_ dengan token, aplikasi mengirim `code_verifier`. Server otorisasi mencocokkan keduanya. Penyerang yang berhasil mencuri _authorization code_ di tengah jalan tidak bisa memakainya, karena ia tidak punya `code_verifier`.
+@gbr-14-pkce menunjukkan alurnya. Sebelum mulai, aplikasi membuat string acak bernama `code_verifier` dan menghitung _hash_-nya, yaitu `code_challenge`. Di awal, aplikasi hanya mengirim `code_challenge`. Saat menukar _authorization code_ dengan token, aplikasi mengirim `code_verifier`. Server otorisasi mencocokkan keduanya. Penyerang yang berhasil mencuri _authorization code_ di tengah jalan tidak bisa memakainya, karena ia tidak punya `code_verifier`.
 
 #gambar(
   urutan(
@@ -156,16 +156,16 @@ Aplikasi mobile dan aplikasi yang berjalan di browser tidak bisa menyimpan rahas
   label: <gbr-14-pkce>,
 )
 
-Untuk aplikasi web, Lumbung tidak menyimpan token di browser sama sekali. Penukaran token dilakukan oleh _Backend for Frontend_ (#bab(11)), dan browser hanya memegang _cookie_ sesi `HttpOnly` yang tidak bisa dibaca JavaScript. Token yang disimpan di `localStorage` bisa dicuri hanya dengan satu celah XSS.
+Untuk aplikasi web, Lumbung tidak menyimpan token di _browser_ sama sekali, karena token di `localStorage` bisa dicuri hanya dengan satu celah XSS. Yang menukar dan menyimpan token adalah _Backend for Frontend_ (#bab(11)). _Browser_ hanya memegang _cookie_ sesi `HttpOnly` yang tidak bisa dibaca JavaScript.
 
 === Jebakan JWT
 
-_Access token_ Lumbung berbentuk JWT (_JSON Web Token_): tiga bagian yang dipisahkan titik, yaitu _header_, kumpulan klaim, dan tanda tangan. JWT ditandatangani, tetapi tidak dienkripsi. Siapa pun yang memegang token bisa membaca isinya, jadi jangan menaruh data rahasia di dalamnya. Beberapa jebakan lain yang sering ditemui:#footnote[Yaron Sheffer, Dick Hardt, dan Michael B. Jones, "JSON Web Token Best Current Practices", RFC 8725, 2020.]
+_Access token_ Lumbung berbentuk JWT (_JSON Web Token_): tiga bagian yang dipisahkan titik, yaitu _header_, kumpulan klaim, dan tanda tangan. JWT ditandatangani, tetapi tidak dienkripsi. Siapa pun yang memegang token bisa membaca isinya, jadi jangan menaruh data rahasia di dalamnya. Jebakan lain yang sering muncul:#footnote[Yaron Sheffer, Dick Hardt, dan Michael B. Jones, "JSON Web Token Best Current Practices", RFC 8725, 2020.]
 
 - Membiarkan token memilih algoritmanya. Token dengan `"alg": "none"` tidak punya tanda tangan, dan pustaka yang naif akan menerimanya. Server harus menetapkan daftar algoritma yang boleh dan tidak membacanya dari token.
 - Tidak memeriksa klaim `aud` dan `iss`. Akibatnya, token yang diterbitkan untuk aplikasi lain oleh penerbit yang sama ikut diterima.
-- Masa berlaku terlalu panjang. JWT diperiksa secara lokal tanpa bertanya ke server otorisasi, sehingga token yang bocor tetap sah sampai kedaluwarsa. Lumbung memakai _access token_ 10 menit dan _refresh token_ yang diganti setiap kali dipakai.
-- Tidak punya cara mencabut token. Untuk keadaan darurat, Lumbung menyimpan daftar `jti` (id token) yang dicabut di Redis. Daftar ini hanya diperiksa di _endpoint_ yang menyentuh uang, seperti pengembalian dana.
+- Masa berlaku terlalu panjang. API memeriksa JWT secara lokal tanpa bertanya ke server otorisasi, sehingga token yang bocor tetap sah sampai kedaluwarsa. Lumbung memakai _access token_ 10 menit dan _refresh token_ yang diganti setiap kali dipakai.
+- Tidak punya cara mencabut token. Untuk keadaan darurat, Lumbung menyimpan daftar `jti` (id token) yang dicabut di Redis. Hanya _endpoint_ yang menyentuh uang, seperti pengembalian dana, yang memeriksa daftar ini.
 
 _Refresh token_ butuh perlakuan khusus, karena umurnya panjang, sekitar 30 hari di Lumbung. Setiap kali dipakai, server otorisasi menerbitkan _refresh token_ baru dan mematikan yang lama. Jika _refresh token_ lama dipakai lagi, hampir pasti ada dua pihak yang memegangnya: pengguna asli dan pencuri. Server lalu mencabut seluruh rantai token milik sesi itu, sehingga pengguna harus login ulang. Mekanisme ini disebut deteksi pemakaian ulang (_reuse detection_).
 
@@ -229,7 +229,7 @@ _Refresh token_ butuh perlakuan khusus, karena umurnya panjang, sekitar 30 hari 
   caption: [Dependensi FastAPI yang memverifikasi JWT dengan kunci publik dari JWKS server otorisasi, lalu memeriksa _scope_ yang diminta _endpoint_.],
 ) <kode-14-token>
 
-Ada dua detail yang sengaja dibuat. Pertama, `identitas()` ditulis sebagai fungsi biasa, bukan `async`. `PyJWKClient` mengunduh kunci publik secara sinkron saat _cache_ kosong, dan FastAPI menjalankan dependensi sinkron di _thread_ terpisah sehingga _event loop_ tidak tertahan. Kedua, kode status dibedakan. 401 berarti identitas pemanggil tidak bisa dipastikan, sehingga klien perlu login ulang. 403 berarti identitasnya jelas, tetapi izinnya kurang. Login ulang tidak akan menolong.
+Perhatikan dua detail di kode itu. Pertama, `identitas()` berupa fungsi biasa, bukan `async`. `PyJWKClient` mengunduh kunci publik secara sinkron saat _cache_ kosong, dan FastAPI menjalankan dependensi sinkron di _thread_ terpisah sehingga _event loop_ tidak tertahan. Kedua, kode itu membedakan 401 dan 403. 401 berarti server tidak bisa memastikan identitas pemanggil, sehingga klien perlu token baru, lewat _refresh token_ atau login ulang. 403 berarti identitasnya jelas, tetapi izinnya kurang. Token baru tidak akan menolong.
 
 #tradeoff(judul: [JWT atau token buram])[
   JWT diperiksa secara lokal: cukup tanda tangan dan masa berlaku, tanpa panggilan jaringan. Harganya, token sulit dicabut sebelum kedaluwarsa. Token buram (_opaque token_) hanya berupa string acak. Setiap pemeriksaan harus bertanya ke server otorisasi lewat _introspection_. Pencabutan langsung berlaku, tetapi setiap permintaan menambah satu panggilan jaringan, dan server otorisasi menjadi dependensi kritis untuk semua _endpoint_. Lumbung memakai JWT berumur pendek untuk lalu lintas biasa dan memeriksa daftar pencabutan hanya di _endpoint_ yang menyentuh uang.
@@ -252,13 +252,13 @@ Ada tiga model otorisasi yang umum. @tbl-14-otorisasi membandingkannya dengan co
   caption: [Tiga model otorisasi.],
 ) <tbl-14-otorisasi>
 
-RBAC (_role-based access control_) cocok untuk staf internal yang jumlah perannya sedikit. ABAC (_attribute-based access control_) dibutuhkan begitu aturan bergantung pada isi data, misalnya status pesanan. ReBAC (_relationship-based access control_) dipopulerkan oleh sistem Zanzibar milik Google.#footnote[Ruoming Pang dkk., "Zanzibar: Google's Consistent, Global Authorization System", _USENIX ATC_, 2019.] Zanzibar menyimpan izin sebagai hubungan, misalnya `koperasi:tani-makmur#pengelola@pengguna:871`, lalu menjawab pertanyaan izin dengan menelusuri graf hubungan itu. SpiceDB dan OpenFGA adalah implementasi terbuka dari ide yang sama.
+RBAC (_role-based access control_) cocok untuk staf internal yang jumlah perannya sedikit. Anda butuh ABAC (_attribute-based access control_) begitu aturan bergantung pada isi data, misalnya status pesanan. ReBAC (_relationship-based access control_) menjadi populer lewat sistem Zanzibar milik Google.#footnote[Ruoming Pang dkk., "Zanzibar: Google's Consistent, Global Authorization System", _USENIX ATC_, 2019.] Zanzibar menyimpan izin sebagai hubungan, misalnya `koperasi:tani-makmur#pengelola@pengguna:871`, lalu menjawab pertanyaan izin dengan menelusuri graf hubungan itu. SpiceDB dan OpenFGA adalah implementasi terbuka dari ide yang sama.
 
-Lumbung memakai ketiganya untuk kebutuhan yang berbeda. Pelanggan diperiksa berdasarkan kepemilikan data. Staf internal diperiksa berdasarkan peran. Pemasok diperiksa berdasarkan hubungan, karena satu koperasi bisa mengelola belasan toko dengan banyak staf.
+Lumbung memakai ketiganya untuk kebutuhan yang berbeda. Izin pelanggan bergantung pada kepemilikan data. Izin staf internal bergantung pada peran. Izin pemasok bergantung pada hubungan, karena satu koperasi bisa mengelola belasan toko dengan banyak staf.
 
 === Taruh pemeriksaan kepemilikan di kueri
 
-Perbaikan celah pesanan bukan dengan menambah `if` setelah data diambil. Lumbung memasukkan syarat kepemilikan langsung ke kueri, seperti pada @kode-14-objek. Dengan cara ini, data yang tidak berhak dilihat tidak pernah keluar dari basis data.
+Lumbung tidak menutup celah pesanan dengan menambah `if` setelah data diambil. Syarat kepemilikan masuk langsung ke kueri, seperti pada @kode-14-objek. Dengan cara ini, data yang tidak berhak dilihat tidak pernah keluar dari basis data.
 
 #figure(
   ```python
@@ -283,7 +283,7 @@ Perbaikan celah pesanan bukan dengan menambah `if` setelah data diambil. Lumbung
   caption: [Syarat kepemilikan menjadi bagian dari kueri. Peran petugas CS diwakili _scope_ `cs:baca-semua`.],
 ) <kode-14-objek>
 
-Jawaban 404, bukan 403, juga disengaja. Jawaban 403 memberi tahu penyerang bahwa pesanan dengan nomor itu memang ada, dan itu sudah informasi.
+Jawaban 404, bukan 403, juga disengaja. Jawaban 403 memberi tahu penyerang bahwa pesanan dengan nomor itu memang ada, dan informasi itu sudah berguna baginya.
 
 Lumbung juga mengubah keputusan ini menjadi tes otomatis. Untuk setiap _endpoint_ yang menerima id objek, tes membuat data dengan pengguna A, lalu memanggil _endpoint_ itu dengan token pengguna B. Tes gagal jika jawabannya bukan 404. Pada minggu pertama, tes ini menemukan tiga _endpoint_ lain dengan celah serupa.
 
@@ -291,15 +291,15 @@ Lumbung juga mengubah keputusan ini menjadi tes otomatis. Untuk setiap _endpoint
 
 Otorisasi memutuskan apakah sebuah aksi boleh dilakukan. Log audit mencatat bahwa aksi itu memang dilakukan. Keduanya saling melengkapi, terutama untuk ancaman _repudiation_ di @tbl-14-stride. Saat petugas mengembalikan dana Rp2.400.000 ke sebuah akun, Lumbung harus bisa menjawab siapa yang melakukannya, kapan, terhadap pesanan mana, dan dengan alasan apa.
 
-Log audit berbeda dari log aplikasi biasa. Isinya hanya aksi yang penting secara bisnis atau keamanan. Formatnya tetap. Penyimpanannya hanya bisa ditambah, tidak bisa diubah atau dihapus, bahkan oleh admin basis data Lumbung sendiri. Lumbung menulis log audit sebagai _event_ ke Kafka, lalu menyalinnya ke penyimpanan objek yang dikunci dari penghapusan selama tujuh tahun.
+Log audit berbeda dari log aplikasi biasa. Isinya hanya aksi yang penting secara bisnis atau keamanan. Formatnya tetap. Penyimpanannya hanya menerima tambahan. Tidak ada yang bisa mengubah atau menghapus isinya, termasuk admin basis data Lumbung sendiri. Lumbung menulis log audit sebagai _event_ ke Kafka, lalu menyalinnya ke penyimpanan objek yang dikunci dari penghapusan selama tujuh tahun.
 
 == Rahasia dan enkripsi
 
-Rahasia adalah semua nilai yang memberi akses: kata sandi basis data, kunci API penyedia pembayaran, dan kunci untuk menandatangani token. Aturan pertama, rahasia tidak boleh ada di repositori atau di dalam _image_ kontainer. Pemindai seperti gitleaks dijalankan di setiap _pull request_ untuk mencegahnya. Rahasia disimpan di pengelola rahasia (_secret manager_), misalnya HashiCorp Vault atau layanan serupa dari penyedia _cloud_, lalu disuntikkan ke pod saat berjalan.
+Rahasia adalah semua nilai yang memberi akses: kata sandi basis data, kunci API penyedia pembayaran, dan kunci untuk menandatangani token. Aturan pertama, rahasia tidak boleh ada di repositori atau di dalam _image_ kontainer. Untuk mencegahnya, CI menjalankan pemindai seperti gitleaks di setiap _pull request_. Lumbung menyimpan rahasia di pengelola rahasia (_secret manager_), misalnya HashiCorp Vault atau layanan serupa dari penyedia _cloud_, lalu menyuntikkannya ke pod saat pod berjalan.
 
 Aturan kedua, rahasia sebaiknya berumur pendek. Vault bisa membuat kredensial basis data khusus untuk setiap pod yang kedaluwarsa dalam satu jam. Kredensial yang bocor lewat log hari ini sudah tidak berguna besok.
 
-Aturan ketiga, rotasi harus menjadi kegiatan rutin, bukan prosedur darurat. Rotasi yang hanya dilakukan saat ada kebocoran hampir pasti berantakan, karena tidak ada yang ingat langkahnya. Kuncinya adalah mendukung dua kunci aktif sekaligus selama masa peralihan. Untuk kunci yang menandatangani _webhook_, langkah Lumbung adalah:
+Aturan ketiga, rotasi harus menjadi kegiatan rutin, bukan prosedur darurat. Tim yang hanya merotasi rahasia saat ada kebocoran hampir pasti membuat kesalahan, karena tidak ada yang ingat langkahnya. Caranya: pemeriksa menerima dua kunci aktif sekaligus selama masa peralihan. Untuk kunci yang menandatangani _webhook_, langkah Lumbung adalah:
 
 1. Tambahkan kunci baru ke daftar kunci yang diterima pemeriksa. Kunci lama tetap diterima.
 2. Ganti penanda tangan agar memakai kunci baru.
@@ -331,18 +331,18 @@ Aturan ketiga, rotasi harus menjadi kegiatan rutin, bukan prosedur darurat. Rota
 
 Enkripsi saat transit berarti TLS di setiap koneksi, termasuk koneksi di dalam klaster. Dengan mTLS dari _service mesh_, bagian ini sebagian besar sudah tertangani. Enkripsi saat disimpan (_at rest_) biasanya sudah aktif di disk dan basis data terkelola. Namun, enkripsi disk hanya melindungi dari disk yang dicuri secara fisik. Siapa pun yang bisa menjalankan kueri tetap membaca data dalam bentuk aslinya.
 
-Untuk data yang sangat sensitif, seperti NIK pemasok yang dipakai untuk verifikasi, Lumbung mengenkripsi kolomnya di tingkat aplikasi. Polanya disebut _envelope encryption_. Data dienkripsi dengan kunci data (DEK). DEK sendiri dienkripsi dengan kunci induk (KEK) yang tidak pernah keluar dari layanan manajemen kunci (KMS). Saat kunci induk dirotasi, hanya DEK yang perlu dienkripsi ulang, bukan jutaan baris data.
+Untuk data yang sangat sensitif, seperti NIK pemasok yang dipakai untuk verifikasi, Lumbung mengenkripsi kolomnya di tingkat aplikasi. Polanya disebut _envelope encryption_. Aplikasi mengenkripsi data dengan kunci data (DEK). Layanan manajemen kunci (KMS) lalu mengenkripsi DEK itu dengan kunci induk (KEK) yang tidak pernah keluar dari KMS. Saat kunci induk dirotasi, yang perlu dienkripsi ulang hanya DEK, bukan jutaan baris data.
 
 == Data pribadi: simpan sesedikit mungkin
 
 Data pribadi yang paling aman adalah data yang tidak pernah disimpan. Prinsip ini disebut minimisasi data. Sebelum menambah kolom berisi data pribadi, tanyakan apakah fitur itu benar-benar membutuhkannya, dan untuk berapa lama.
 
-Indonesia mengatur hal ini lewat Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi. Undang-undang ini mengatur, antara lain, dasar pemrosesan data pribadi, hak subjek data, dan kewajiban saat terjadi kegagalan pelindungan data. Buku ini tidak menafsirkan pasalnya; untuk itu, libatkan tim hukum. Tugas arsitek adalah memastikan sistem mampu menjalankan kewajiban yang ditetapkan.
+Indonesia mengatur hal ini lewat Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi. Undang-undang ini mengatur, antara lain, dasar pemrosesan data pribadi, hak subjek data, dan kewajiban saat terjadi kegagalan pelindungan data. Buku ini tidak menafsirkan pasalnya; untuk itu, libatkan tim hukum. Tugas arsitek adalah memastikan sistem mampu menjalankan kewajiban itu.
 
 Dalam praktik, ada empat keputusan arsitektur yang paling berpengaruh:
 
 1. Inventaris. Anda harus tahu ke mana saja data pribadi mengalir. DFD dari sesi _threat modeling_ adalah titik awal yang baik.
-2. Masa simpan. Setiap jenis data punya batas waktu. Setelah lewat, data dihapus atau dianonimkan oleh proses terjadwal, bukan oleh ingatan seseorang.
+2. Masa simpan. Setiap jenis data punya batas waktu. Setelah batas itu lewat, proses terjadwal menghapus atau menganonimkan data. Jangan mengandalkan ingatan seseorang.
 3. Penyamaran. Data untuk analitik memakai pengenal samaran, bukan nomor telepon asli. Log tidak boleh berisi data pribadi utuh (#bab(15)).
 4. Penghapusan menyeluruh. Permintaan penghapusan harus menjangkau semua salinan: basis data utama, gudang data, indeks pencarian, indeks vektor (#bab(19)), dan log percakapan dengan LLM.
 
@@ -354,21 +354,21 @@ Sebagian besar kode yang berjalan di produksi Lumbung tidak ditulis oleh enginee
 
 Serangan lewat rantai pasok datang dalam beberapa bentuk. Ada paket jahat dengan nama mirip paket populer di PyPI (_typosquatting_). Ada pengelola paket yang akunnya diambil alih, atau yang sengaja menyisipkan pintu belakang, seperti kasus XZ Utils yang terungkap pada Maret 2024. Ada juga dependensi biasa yang ternyata punya celah serius, seperti Log4Shell pada akhir 2021.
 
-Kontrol yang dipakai Lumbung:
+Lumbung memakai kontrol berikut:
 
-- _Lockfile_ dengan _hash_. Setiap dependensi dikunci ke versi dan _hash_ tertentu. Paket yang diganti diam-diam di registri akan ditolak saat instalasi.
-- Pemindaian dependensi di CI, misalnya dengan pip-audit. Celah kritis wajib diperbaiki dalam tujuh hari.
+- _Lockfile_ dengan _hash_. _Lockfile_ mengunci setiap dependensi ke versi dan _hash_ tertentu. Jika seseorang mengganti paket diam-diam di registri, instalasi akan menolaknya.
+- Pemindaian dependensi di CI, misalnya dengan pip-audit. Tim pemilik wajib memperbaiki celah kritis dalam tujuh hari.
 - SBOM (_Software Bill of Materials_) untuk setiap _image_. SBOM adalah daftar lengkap komponen beserta versinya, dalam format standar seperti SPDX atau CycloneDX.
 - Tanda tangan _image_ dengan Sigstore. Klaster hanya mau menjalankan _image_ yang tanda tangannya valid.
 
-SBOM terdengar seperti dokumen administratif, tetapi manfaatnya terasa saat ada celah baru. Pada 2023, tim butuh dua hari untuk mencari tahu _service_ mana saja yang memakai pustaka yang terdampak. Dengan SBOM yang tersimpan untuk setiap _image_, pertanyaan yang sama terjawab dalam 15 menit lewat satu kueri.
+SBOM terdengar seperti dokumen administratif, tetapi manfaatnya terasa saat ada celah baru. Saat kasus XZ Utils terungkap, tim butuh dua hari untuk mencari tahu _image_ mana saja yang memuat pustaka itu. Dengan SBOM yang tersimpan untuk setiap _image_, pertanyaan yang sama terjawab dalam 15 menit lewat satu kueri.
 
 Kontrol terakhir yang sering dilupakan adalah kebiasaan memperbarui. Dependensi yang tidak pernah diperbarui selama dua tahun sulit dinaikkan versinya saat celah kritis muncul, karena lompatannya terlalu jauh. Lumbung memakai bot yang membuka _pull request_ pembaruan setiap minggu, termasuk untuk _image_ dasar. Pembaruan kecil yang rutin jauh lebih murah daripada satu pembaruan besar yang dikerjakan dengan panik.
 
 #ai-corner(judul: [Agent yang memegang kredensial])[
   _Agent_ pengelola stok untuk pemasok (#bab(20)) memanggil API Katalog dan Pemasok lewat _tool_. Cara paling mudah adalah memberinya akun _service_ dengan akses ke stok semua pemasok. Cara ini berbahaya. Satu _prompt_ yang dimanipulasi bisa membuat _agent_ mengubah stok pemasok lain.
 
-  Lumbung menerapkan prinsip hak minimum di tiga tingkat. Pertama, _agent_ bertindak dengan token delegasi milik pemasok yang sedang memakainya, bukan dengan akun _service_ sendiri. Kedua, token itu hanya punya _scope_ `stok:baca` dan `stok:usul`; mengubah harga tidak termasuk. Ketiga, setiap _tool_ punya _scope_ sendiri, dan aksi yang mengubah data harus dikonfirmasi pemasok lebih dulu.
+  Lumbung menerapkan prinsip hak minimum di tiga tingkat. Pertama, _agent_ bertindak dengan token delegasi milik pemasok yang sedang memakainya, bukan dengan akun _service_ sendiri. Kedua, token itu hanya punya _scope_ `stok:baca` dan `stok:usul`; mengubah harga tidak termasuk. Ketiga, setiap _tool_ punya _scope_ sendiri, dan pemasok harus mengonfirmasi lebih dulu setiap aksi yang mengubah data.
 
   Token juga tidak pernah masuk ke _prompt_. Model hanya memilih _tool_ dan argumennya. Kode di luar model yang menempelkan token saat memanggil API. #bab(22) membahas serangan _prompt injection_ yang membuat aturan ini wajib, bukan pilihan.
 ]

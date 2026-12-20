@@ -4,19 +4,19 @@
 
 = Observability <bab-15>
 
-Pukul 19.40 pada hari pertama Panen Raya 2024, latensi p95 checkout naik dari 600 ms menjadi lebih dari 4 detik. Dasbor menunjukkan CPU dan memori semua _service_ normal. Basis data juga normal. Tidak ada lonjakan _error_ yang mencolok. Lima engineer membuka log dari enam _service_ di jendela terpisah, lalu mencocokkan cap waktu satu per satu.
+Pukul 20.07 saat Panen Raya 2024, latensi p95 checkout naik dari 600 ms menjadi lebih dari 6 detik. Dasbor menunjukkan CPU dan memori semua _service_ normal. Basis data juga normal. Tidak ada lonjakan _error_ yang mencolok. Lima engineer membuka log dari enam _service_ di jendela terpisah, lalu mencocokkan cap waktu satu per satu.
 
-Penyebabnya baru ketemu setelah 40 menit. API ongkos kirim milik satu mitra kurir melambat, tetapi hanya untuk alamat di Sumatra. Pesanan ke Jawa tetap cepat, sehingga grafik rata-rata latensi Pengiriman terlihat wajar. Masalahnya baru terlihat saat seseorang memfilter log berdasarkan kota tujuan. Filter itu tidak ada di dasbor mana pun, karena tidak ada yang pernah membayangkan pertanyaan seperti itu.
+Tim baru menemukan penyebabnya setelah 40 menit. API ongkos kirim milik satu mitra kurir melambat, tetapi hanya untuk alamat di Sumatra. Pesanan ke Jawa tetap cepat, sehingga grafik rata-rata latensi Pengiriman terlihat wajar. Masalahnya baru terlihat saat seseorang memfilter log berdasarkan kota tujuan. Filter itu tidak ada di dasbor mana pun, karena tidak ada yang pernah membayangkan pertanyaan seperti itu.
 
 Dalam laporan pascainsiden, Bagas menulis satu kalimat yang kemudian sering dikutip di Lumbung: "Dasbor kita bisa memberi tahu bahwa ada yang salah, tetapi tidak bisa membantu mencari tahu kenapa." Bab ini membahas cara menutup jarak antara dua hal itu.
 
-Setelah bab ini, Anda akan bisa menulis log yang bisa dikorelasikan, memilih metrik tanpa membuat tagihan membengkak, memasang _distributed tracing_ dengan OpenTelemetry, serta merumuskan SLO beserta alert yang hanya berbunyi saat pengguna benar-benar terdampak.
+Setelah bab ini, Anda akan bisa menulis log yang bisa dihubungkan antar-_service_, memilih metrik tanpa membuat tagihan membengkak, dan memasang _distributed tracing_ dengan OpenTelemetry. Anda juga akan bisa merumuskan SLO beserta _alert_ yang hanya berbunyi saat pengguna benar-benar terdampak.
 
 == Monitoring dan observabilitas
 
-Monitoring menjawab pertanyaan yang sudah Anda ketahui sebelumnya. Apakah CPU di atas 80%? Apakah jumlah respons 5xx naik? Anda menentukan pertanyaannya lebih dulu, lalu memasang dasbor dan alert untuknya. Cara ini bekerja baik untuk kegagalan yang sudah pernah terjadi.
+_Monitoring_ menjawab pertanyaan yang sudah Anda ketahui sebelumnya. Apakah CPU di atas 80%? Apakah jumlah respons 5xx naik? Anda menentukan pertanyaannya lebih dulu, lalu memasang dasbor dan _alert_ untuknya. Cara ini bekerja baik untuk kegagalan yang sudah pernah terjadi.
 
-Ada satu jenis monitoring yang tetap wajib, yaitu pengecekan dari luar (_black-box monitoring_). Setiap menit, skrip di dua lokasi, Jakarta dan Medan, membuka halaman produk, menambah barang ke keranjang, lalu menjalankan checkout dengan akun uji. Pengecekan ini menangkap masalah yang tidak terlihat dari dalam sistem, seperti DNS yang salah atau sertifikat CDN yang kedaluwarsa. Ia juga tetap bekerja pukul tiga pagi, saat lalu lintas pengguna terlalu sedikit untuk membentuk grafik yang berarti.
+Ada satu jenis _monitoring_ yang tetap wajib, yaitu pengecekan dari luar (_black-box monitoring_). Setiap menit, skrip di dua lokasi, Jakarta dan Medan, membuka halaman produk, menambah barang ke keranjang, lalu menjalankan checkout dengan akun uji. Pengecekan ini menangkap masalah yang tidak terlihat dari dalam sistem, seperti DNS yang salah atau sertifikat CDN yang kedaluwarsa. Ia juga tetap bekerja pukul tiga pagi, saat lalu lintas pengguna terlalu sedikit untuk membentuk grafik yang berarti.
 
 Observabilitas adalah kemampuan untuk menjawab pertanyaan yang belum pernah Anda pikirkan, tanpa menambah kode dan merilis ulang. Istilahnya berasal dari teori kendali. Charity Majors, Liz Fong-Jones, dan George Miranda membawanya ke dunia perangkat lunak dalam buku mereka.#footnote[Charity Majors, Liz Fong-Jones, dan George Miranda, _Observability Engineering_, O'Reilly, 2022.] Pertanyaan "kenapa checkout lambat hanya untuk Sumatra dan hanya untuk satu kurir?" tidak akan pernah ada di dasbor yang dibuat sebelumnya. Sistem yang bisa diamati memungkinkan Anda memotong data menurut dimensi apa pun saat insiden sedang berlangsung.
 
@@ -33,7 +33,7 @@ Sinyal-sinyal ini paling berguna jika bisa dihubungkan satu sama lain. Dari titi
 
 Log berbentuk teks bebas, seperti `Pesanan 918273 gagal dibayar`, mudah ditulis tetapi sulit dicari. Untuk mencari semua kegagalan pembayaran QRIS di Medan, Anda harus menulis _regex_ yang rapuh. Log terstruktur menulis setiap kejadian sebagai objek JSON dengan kolom yang tetap. Pencarian berubah menjadi kueri biasa terhadap kolom `event`, `metode`, dan `kota`.
 
-Di Lumbung, setiap baris log wajib punya enam kolom: waktu dalam UTC, level, nama _service_, versi, nama kejadian, dan `trace_id`. Kolom terakhir paling berharga. Dengan `trace_id`, semua log dari satu permintaan bisa dikumpulkan walaupun tersebar di enam _service_. Masalah di awal bab akan terlacak dalam beberapa menit jika kolom ini sudah ada.
+Di Lumbung, setiap baris log wajib punya enam kolom: waktu dalam UTC, level, nama _service_, versi, nama kejadian, dan `trace_id`. Kolom terakhir paling berharga. Dengan `trace_id`, semua log dari satu permintaan bisa dikumpulkan walaupun tersebar di enam _service_. Seandainya kolom ini sudah ada saat insiden di awal bab, kelima engineer itu cukup menjalankan satu kueri untuk mengumpulkan log sebuah checkout yang lambat.
 
 @kode-15-log menunjukkan _formatter_ JSON dengan pustaka standar `logging`. Pustaka seperti structlog memberi fitur lebih banyak, tetapi idenya sama.
 
@@ -82,7 +82,7 @@ Di Lumbung, setiap baris log wajib punya enam kolom: waktu dalam UTC, level, nam
   caption: [_Formatter_ JSON yang menambahkan `trace_id` dari _span_ OpenTelemetry yang sedang aktif. Kolom tambahan dikirim lewat argumen `extra`.],
 ) <kode-15-log>
 
-Ada dua aturan lain yang sama pentingnya. Pertama, data pribadi tidak masuk log. Nomor telepon, alamat, dan isi pesan pelanggan tidak boleh ditulis utuh (#bab(14)). Lumbung juga memasang filter di Collector yang menyamarkan pola nomor telepon dan email sebagai pengaman kedua, untuk berjaga-jaga jika ada kode yang lupa.
+Ada dua aturan lain yang sama pentingnya. Pertama, data pribadi tidak masuk log. Nomor telepon, alamat, dan isi pesan pelanggan tidak boleh ditulis utuh (#bab(14)). Sebagai pengaman kedua, OpenTelemetry Collector (dibahas di subbab _tracing_) menyamarkan pola nomor telepon dan email, untuk berjaga-jaga jika ada kode yang lupa.
 
 Kedua, volume. Log adalah sinyal paling mahal per kejadian. Pada 2024, log menghabiskan 60% biaya observabilitas Lumbung. Tim menurunkannya dengan mematikan level DEBUG di produksi dan menyimpan log permintaan yang sukses hanya sebagai sampel 10%. Log _error_ tetap disimpan semua.
 
@@ -100,13 +100,13 @@ Untuk latensi, selalu pakai histogram. Persentil yang sudah dihitung di setiap p
 
 === RED dan USE
 
-Dengan ribuan metrik yang mungkin dikumpulkan, Anda butuh pegangan untuk memilih. Ada dua metode yang populer. Metode RED dari Tom Wilkie dipakai untuk _service_ yang melayani permintaan. Metode USE dari Brendan Gregg dipakai untuk sumber daya seperti CPU, disk, dan _pool_ koneksi.#footnote[Brendan Gregg, "Thinking Methodically about Performance", _ACM Queue_, 2012.] @tbl-15-red-use membandingkan keduanya.
+Dengan ribuan metrik yang mungkin dikumpulkan, Anda butuh pegangan untuk memilih. Ada dua metode yang populer. Tom Wilkie merumuskan metode RED untuk _service_ yang melayani permintaan. Brendan Gregg merumuskan metode USE untuk sumber daya seperti CPU, disk, dan _pool_ koneksi.#footnote[Brendan Gregg, "Thinking Methodically about Performance", _ACM Queue_, 2012.] @tbl-15-red-use membandingkan keduanya.
 
 #figure(
   table(
     columns: (0.6fr, 1fr, 1.8fr, 1.9fr),
     [Metode], [Dipakai untuk], [Yang diukur], [Contoh di Lumbung],
-    [RED], [_Service_ yang menerima permintaan], [_Rate_: permintaan per detik. _Errors_: permintaan gagal per detik. _Duration_: sebaran latensi.], [`POST /checkout` saat jam sibuk: 210 RPS, 0,05% gagal, p95 540 ms.],
+    [RED], [_Service_ yang menerima permintaan], [_Rate_: permintaan per detik. _Errors_: permintaan gagal per detik. _Duration_: sebaran latensi.], [`POST /checkout` saat jam sibuk: 25 RPS, 0,05% gagal, p95 540 ms.],
     [USE], [Sumber daya: CPU, memori, disk, _pool_ koneksi], [_Utilization_: persen waktu sibuk. _Saturation_: pekerjaan yang menunggu. _Errors_: kesalahan sumber daya.], [_Pool_ koneksi PostgreSQL milik Pesanan: 70% terpakai, 12 permintaan menunggu koneksi.],
   ),
   caption: [Metode RED dan USE.],
@@ -118,9 +118,9 @@ Konsumen Kafka butuh perhatian khusus, karena ia tidak menerima permintaan HTTP 
 
 === Kardinalitas
 
-Setiap kombinasi unik nilai label membentuk satu deret waktu (_time series_) yang disimpan sendiri. Metrik `http_requests_total` dengan label `endpoint` (20 nilai), `status` (5 nilai), dan `pod` (30 nilai) menghasilkan 3.000 deret waktu. Jumlah itu masih wajar. Jika seseorang menambahkan label `id_pengguna`, jumlahnya dikalikan 1,2 juta. Basis data metrik melambat, lalu tagihannya melonjak.
+Metrik biasanya punya label, yaitu pasangan nama dan nilai seperti `status="500"` yang dipakai untuk memotong data. Setiap kombinasi unik nilai label membentuk satu deret waktu (_time series_) yang disimpan sendiri. Metrik `http_requests_total` dengan label `endpoint` (20 nilai), `status` (5 nilai), dan `pod` (30 nilai) menghasilkan 3.000 deret waktu. Jumlah itu masih wajar. Jika seseorang menambahkan label `id_pengguna`, jumlahnya bisa dikalikan sampai 1,2 juta. Basis data metrik melambat, lalu tagihannya melonjak.
 
-Jumlah nilai unik sebuah label disebut kardinalitas. Aturannya sederhana: label metrik hanya untuk nilai yang jumlahnya kecil dan terbatas, seperti nama _endpoint_, kode status, dan wilayah. Nilai yang jumlahnya tidak terbatas, seperti id pengguna, id pesanan, dan URL lengkap, tempatnya di log dan _trace_. Lumbung memasang alert yang memberi tahu tim pemilik jika satu metrik melewati 10.000 deret waktu.
+Jumlah nilai unik sebuah label disebut kardinalitas. Aturannya sederhana: label metrik hanya untuk nilai yang jumlahnya kecil dan terbatas, seperti nama _endpoint_, kode status, dan wilayah. Nilai yang jumlahnya tidak terbatas, seperti id pengguna, id pesanan, dan URL lengkap, tempatnya di log dan _trace_. Lumbung memasang _alert_ yang memberi tahu tim pemilik jika satu metrik melewati 10.000 deret waktu.
 
 == Distributed tracing
 
@@ -165,13 +165,13 @@ Gambar itu diambil dari Panen Raya 2025, saat API kurir yang sama kembali melamb
 
 === Propagasi konteks
 
-Agar _span_ dari enam _service_ bisa disusun menjadi satu _trace_, setiap _service_ harus meneruskan identitas _trace_ ke _service_ berikutnya. Mekanisme ini disebut propagasi konteks. Standar yang dipakai hampir semua alat sekarang adalah W3C Trace Context.#footnote[W3C, "Trace Context", W3C Recommendation, 2020.] Konteks dikirim lewat _header_ HTTP `traceparent`, misalnya:
+Agar _span_ dari enam _service_ bisa disusun menjadi satu _trace_, setiap _service_ harus meneruskan identitas _trace_ ke _service_ berikutnya. Mekanisme ini disebut propagasi konteks. Standar yang dipakai hampir semua alat sekarang adalah W3C Trace Context.#footnote[W3C, "Trace Context", W3C Recommendation, 2020.] Konteks ikut terkirim lewat _header_ HTTP `traceparent`, misalnya:
 
 ```text
 traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
 ```
 
-Bagian pertama adalah versi format. Bagian kedua adalah id _trace_, 32 karakter heksadesimal. Bagian ketiga adalah id _span_ pemanggil. Bagian terakhir berisi _flag_, misalnya apakah _trace_ ini disampel. Untuk _event_ Kafka, konteks yang sama dititipkan di _header_ pesan. Dengan begitu, _trace_ bisa berlanjut ke konsumen yang memproses pesan itu beberapa detik kemudian.
+Bagian pertama adalah versi format. Bagian kedua adalah id _trace_, 32 karakter heksadesimal. Bagian ketiga adalah id _span_ pemanggil. Bagian terakhir berisi _flag_, misalnya apakah _trace_ ini disampel. Untuk _event_ Kafka, _service_ pengirim menitipkan konteks yang sama di _header_ pesan. Dengan begitu, _trace_ bisa berlanjut ke konsumen yang memproses pesan itu beberapa detik kemudian.
 
 === OpenTelemetry
 
@@ -202,7 +202,7 @@ OpenTelemetry (OTel) adalah standar terbuka untuk menghasilkan dan mengirim log,
   label: <gbr-15-otel>,
 )
 
-SDK di setiap _service_ mengirim data lewat protokol OTLP ke OpenTelemetry Collector. Collector adalah proses terpisah yang mengumpulkan, mengolah, lalu meneruskan data ke penyimpanan. Di Collector, Lumbung menyamarkan data pribadi, menambahkan atribut seperti nama klaster, dan melakukan _sampling_. Saat Lumbung pindah penyimpanan _trace_ pada 2025, yang berubah hanya konfigurasi Collector. Tidak ada satu baris kode _service_ pun yang disentuh.
+SDK di setiap _service_ mengirim data lewat protokol OTLP ke OpenTelemetry Collector. Collector adalah proses terpisah yang mengumpulkan, mengolah, lalu meneruskan data ke penyimpanan. Di Collector, Lumbung menyamarkan data pribadi, menambahkan atribut seperti nama klaster, dan menjalankan _sampling_. Saat Lumbung pindah penyimpanan _trace_ pada 2025, yang berubah hanya konfigurasi Collector. Tidak ada satu baris kode _service_ pun yang disentuh.
 
 @kode-15-otel memasang OpenTelemetry di _service_ Pesanan. Instrumentasi otomatis untuk FastAPI dan httpx membuat _span_ untuk setiap permintaan masuk dan keluar. Instrumentasi httpx juga menambahkan _header_ `traceparent` ke setiap panggilan keluar.
 
@@ -275,13 +275,13 @@ _Tail sampling_ menunggu sampai _trace_ selesai di Collector, baru memutuskan. L
 
 === Profil berkelanjutan
 
-_Trace_ bisa memberi tahu bahwa _span_ `hitung_peringkat` di Katalog memakan 300 ms. _Trace_ tidak memberi tahu baris kode mana yang menghabiskan waktu itu. Untuk pertanyaan seperti ini, Anda butuh profil: sampel tumpukan panggilan (_stack trace_) yang diambil puluhan kali per detik, lalu dijumlahkan menjadi gambaran fungsi mana yang paling banyak memakai CPU atau memori.
+_Trace_ bisa memberi tahu bahwa _span_ `hitung_peringkat` di Katalog memakan 300 ms. _Trace_ tidak memberi tahu baris kode mana yang menghabiskan waktu itu. Untuk pertanyaan seperti ini, Anda butuh profil. _Profiler_ mengambil sampel tumpukan panggilan (_stack trace_) puluhan kali per detik, lalu menjumlahkannya. Hasilnya menunjukkan fungsi mana yang paling banyak memakai CPU atau memori.
 
 Dulu profil hanya diambil di laptop saat ada masalah. Sekarang alat seperti Pyroscope atau Parca bisa mengambilnya terus-menerus di produksi dengan beban tambahan beberapa persen CPU. Lumbung memakainya untuk _service_ yang berat di komputasi, seperti Katalog & Pencarian. Pada 2025, profil menunjukkan bahwa 40% CPU Katalog habis untuk mengurai JSON yang sama berulang kali. Satu _cache_ kecil menurunkan jumlah pod Katalog dari 24 menjadi 15. OpenTelemetry sedang mengembangkan profil sebagai sinyal keempat, sehingga kelak profil bisa ditautkan langsung ke _span_.
 
 == SLI, SLO, dan error budget
 
-Metrik dan _trace_ menjawab pertanyaan "apa yang terjadi?". SLO menjawab pertanyaan yang lebih penting bagi bisnis: apakah pengguna terlayani dengan cukup baik? Konsep ini dipopulerkan Google lewat buku _Site Reliability Engineering_.#footnote[Betsy Beyer, Chris Jones, Jennifer Petoff, dan Niall Richard Murphy (ed.), _Site Reliability Engineering_, O'Reilly, 2016.]
+Metrik dan _trace_ menjawab pertanyaan "apa yang terjadi?". SLO menjawab pertanyaan yang lebih penting bagi bisnis: apakah pengguna terlayani dengan cukup baik? Google memopulerkan konsep ini lewat buku _Site Reliability Engineering_.#footnote[Betsy Beyer, Chris Jones, Jennifer Petoff, dan Niall Richard Murphy (ed.), _Site Reliability Engineering_, O'Reilly, 2016.]
 
 Ada tiga istilah yang saling berkait:
 
@@ -289,7 +289,7 @@ Ada tiga istilah yang saling berkait:
 - SLO (_service level objective_) adalah target untuk SLI dalam satu jendela waktu. Contohnya, 99,9% permintaan checkout berhasil dalam 30 hari.
 - _Error budget_ adalah porsi yang boleh gagal, yaitu 100% dikurangi SLO. Dengan SLO 99,9%, _error budget_-nya 0,1%.
 
-@tbl-15-slo menunjukkan SLO utama Lumbung. SLI diukur di API gateway, sedekat mungkin dengan pengguna. Kegagalan yang tidak pernah sampai ke _service_, misalnya karena gateway menolak koneksi, tetap ikut terhitung.
+@tbl-15-slo menunjukkan SLO utama Lumbung. SLI diukur di API _gateway_, sedekat mungkin dengan pengguna. Kegagalan yang tidak pernah sampai ke _service_, misalnya saat _gateway_ membalas 503 karena tidak ada pod yang siap, tetap ikut terhitung.
 
 #figure(
   table(
@@ -306,17 +306,17 @@ Ada tiga istilah yang saling berkait:
 
 Angka di tabel perlu diterjemahkan agar terasa. Checkout Lumbung menerima sekitar 3,6 juta permintaan dalam 30 hari. _Error budget_ 0,1% berarti sekitar 3.600 permintaan boleh gagal dalam sebulan. Jika semua kegagalan itu terjadi sekaligus sebagai gangguan total, durasinya setara 43 menit.
 
-Kenapa tidak menargetkan 100%? Karena setiap tambahan angka sembilan biayanya naik berlipat, sementara pengguna tidak bisa membedakan 99,99% dari 100%. Jaringan seluler mereka sendiri gagal jauh lebih sering dari itu. SLO yang baik sedikit di atas batas pengguna mulai merasa terganggu, bukan setinggi mungkin.
+Mengapa tidak menargetkan 100%? Setiap tambahan angka sembilan biayanya naik berlipat, sementara pengguna tidak bisa membedakan 99,99% dari 100%. Jaringan seluler mereka sendiri gagal jauh lebih sering dari itu. SLO yang baik berada sedikit di atas titik saat pengguna mulai merasa terganggu, bukan setinggi mungkin.
 
-SLO juga berbeda dari SLA (_service level agreement_). SLA adalah janji tertulis kepada pelanggan atau mitra, biasanya dengan konsekuensi uang jika dilanggar. Lumbung punya SLA dengan restoran mitra untuk API pemesanan grosir: ketersediaan 99,5% per bulan. SLO internal untuk API yang sama dibuat lebih ketat, yaitu 99,9%, supaya tim sudah bergerak jauh sebelum SLA terancam.
+SLO juga berbeda dari SLA (_service level agreement_). SLA adalah janji tertulis kepada pelanggan atau mitra, biasanya dengan konsekuensi uang jika dilanggar. Lumbung punya SLA dengan restoran mitra untuk API pemesanan grosir: ketersediaan 99,5% per bulan. Lumbung membuat SLO internal untuk API yang sama lebih ketat, yaitu 99,9%, supaya tim sudah bergerak jauh sebelum SLA terancam.
 
 _Error budget_ juga mengubah cara tim berdebat. Kebijakan Lumbung tertulis: selama _error budget_ masih ada, tim bebas merilis sesering apa pun. Jika _error budget_ habis, rilis fitur baru berhenti, dan tim memakai waktunya untuk keandalan sampai anggaran pulih. Debat "kita terlalu sering merilis" berubah menjadi angka yang disepakati bersama oleh produk dan engineering.
 
 == Alert berbasis burn rate
 
-Alert lama di Lumbung berbunyi jika tingkat _error_ di atas 1% selama 5 menit. Aturan ini punya dua masalah. Lonjakan singkat yang tidak berarti membangunkan orang di tengah malam. Sebaliknya, _error_ 0,5% yang berlangsung tiga hari tidak pernah memicu alert, padahal menghabiskan seluruh _error budget_ bulan itu.
+_Alert_ lama di Lumbung berbunyi jika tingkat _error_ di atas 1% selama 5 menit. Aturan ini punya dua masalah. Lonjakan singkat yang tidak berarti membangunkan orang di tengah malam. Sebaliknya, _error_ 0,5% yang berlangsung enam hari tidak pernah memicu _alert_, padahal menghabiskan seluruh _error budget_ bulan itu.
 
-_Burn rate_ mengukur seberapa cepat _error budget_ terpakai, dibandingkan dengan laju yang pas. _Burn rate_ 1 berarti anggaran habis tepat di akhir jendela 30 hari. _Burn rate_ 10 berarti anggaran habis dalam 3 hari. @gbr-15-burn menunjukkan dua bulan yang berbeda di Lumbung.
+_Burn rate_ mengukur seberapa cepat _error budget_ terpakai: tingkat kegagalan saat ini dibagi tingkat kegagalan yang diizinkan SLO. _Burn rate_ 1 berarti anggaran habis tepat di akhir jendela 30 hari. _Burn rate_ 10 berarti anggaran habis dalam 3 hari. @gbr-15-burn menunjukkan dua bulan yang berbeda di Lumbung.
 
 #let label-biasa = [Bulan biasa (_burn rate_ 0,6)]
 #let label-insiden = [Bulan dengan dua insiden]
@@ -338,13 +338,13 @@ _Burn rate_ mengukur seberapa cepat _error budget_ terpakai, dibandingkan dengan
   label: <gbr-15-burn>,
 )
 
-_The Site Reliability Workbook_ menganjurkan alert yang melihat dua jendela waktu sekaligus.#footnote[Betsy Beyer, Niall Richard Murphy, David K. Rensin, Kent Kawahara, dan Stephen Thorne (ed.), _The Site Reliability Workbook_, O'Reilly, 2018.] Jendela panjang memastikan masalahnya cukup serius. Jendela pendek memastikan masalahnya masih berlangsung, sehingga alert berhenti tidak lama setelah masalah selesai. Lumbung memakai tiga aturan dari buku itu:
+_The Site Reliability Workbook_ menganjurkan _alert_ yang melihat dua jendela waktu sekaligus.#footnote[Betsy Beyer, Niall Richard Murphy, David K. Rensin, Kent Kawahara, dan Stephen Thorne (ed.), _The Site Reliability Workbook_, O'Reilly, 2018.] Jendela panjang memastikan masalahnya cukup serius. Jendela pendek memastikan masalahnya masih berlangsung, sehingga _alert_ berhenti tidak lama setelah masalah selesai. Lumbung memakai tiga aturan dari buku itu:
 
 1. _Burn rate_ 14,4 dalam 1 jam dan dalam 5 menit terakhir: panggil engineer _on-call_. Artinya, 2% anggaran sebulan habis dalam satu jam.
 2. _Burn rate_ 6 dalam 6 jam dan dalam 30 menit terakhir: panggil engineer _on-call_. Artinya, 5% anggaran habis dalam enam jam.
 3. _Burn rate_ 1 dalam 3 hari dan dalam 6 jam terakhir: buat tiket untuk jam kerja.
 
-@kode-15-burn menuliskan logikanya dalam Python supaya mudah dibaca. Di produksi, aturan ini ditulis sebagai aturan alert di sistem metrik, tetapi logikanya sama.
+@kode-15-burn menuliskan logikanya dalam Python supaya mudah dibaca. Di produksi, Lumbung menulisnya sebagai aturan _alert_ di sistem metrik, tetapi logikanya sama.
 
 #figure(
   ```python
@@ -383,34 +383,34 @@ _The Site Reliability Workbook_ menganjurkan alert yang melihat dua jendela wakt
               hasil.append(f"{a.tindakan}: burn rate {panjang:.1f}")
       return hasil
   ```,
-  caption: [Alert _burn rate_ dengan dua jendela. Alert hanya berbunyi jika kedua jendela melewati ambang yang sama.],
+  caption: [_Alert burn rate_ dengan dua jendela. _Alert_ hanya berbunyi jika kedua jendela melewati ambang yang sama.],
 ) <kode-15-burn>
 
 == Dasbor dan kelelahan alert
 
-Alert yang terlalu banyak sama berbahayanya dengan alert yang terlalu sedikit. Engineer yang menerima puluhan alert tidak penting setiap minggu akan berhenti membaca alert. Kondisi ini disebut kelelahan alert (_alert fatigue_).
+_Alert_ yang terlalu banyak sama berbahayanya dengan _alert_ yang terlalu sedikit. Engineer yang menerima puluhan _alert_ tidak penting setiap minggu akan berhenti membaca _alert_. Kondisi ini disebut kelelahan _alert_ (_alert fatigue_).
 
-#insiden(judul: [Alert yang tidak lagi dibaca])[
-  Pada awal 2024, tim Pesanan menerima rata-rata 140 alert per minggu. Sebagian besar berasal dari aturan seperti "CPU di atas 80%" atau "antrean Kafka lebih dari 1.000 pesan", yang biasanya pulih sendiri dalam beberapa menit. Engineer _on-call_ mulai membisukan saluran alert di malam hari.
+#insiden(judul: [_Alert_ yang tidak lagi dibaca])[
+  Pada awal 2024, tim Pesanan menerima rata-rata 140 _alert_ per minggu. Sebagian besar berasal dari aturan seperti "CPU di atas 80%" atau "antrean Kafka lebih dari 1.000 pesan", yang biasanya pulih sendiri dalam beberapa menit. Engineer _on-call_ mulai membisukan saluran _alert_ di malam hari.
 
-  Suatu malam, sertifikat TLS untuk koneksi ke mitra pembayaran kedaluwarsa. Alertnya berbunyi tepat waktu, di antara 30 alert lain yang tidak penting malam itu. Tidak ada yang membacanya selama 50 menit. Selama itu, semua pembayaran kartu gagal.
+  Suatu malam, _alert_ "disk basis data Pesanan 90%" berbunyi tepat waktu, di antara 30 _alert_ lain yang tidak penting malam itu. Tidak ada yang membacanya. Satu jam kemudian disk penuh, dan semua checkout gagal selama 50 menit.
 
-  Setelah insiden ini, tim menghapus 80% aturan alert. Yang tersisa adalah alert _burn rate_ untuk setiap SLO, ditambah beberapa alert untuk penyebab yang pasti berujung masalah, seperti sertifikat yang akan kedaluwarsa dalam 14 hari.
+  Setelah insiden ini, tim menghapus 80% aturan _alert_. Yang tersisa adalah _alert burn rate_ untuk setiap SLO, ditambah beberapa _alert_ untuk penyebab yang pasti berujung masalah, seperti disk yang diperkirakan penuh dalam 24 jam.
 ]
 
-Lumbung kini memegang beberapa aturan sederhana untuk alert:
+Lumbung kini memegang beberapa aturan sederhana untuk _alert_:
 
-- Alert yang memanggil orang harus berdasarkan gejala yang dirasakan pengguna, bukan penyebab yang mungkin. CPU 90% bukan masalah jika latensi checkout tetap normal.
+- _Alert_ yang memanggil orang harus berdasarkan gejala yang dirasakan pengguna, bukan penyebab yang mungkin. CPU 90% bukan masalah jika latensi checkout tetap normal.
 - Setiap panggilan harus butuh tindakan manusia saat itu juga. Jika bisa menunggu besok pagi, jadikan tiket.
-- Setiap alert punya pemilik dan tautan ke _runbook_, yaitu dokumen singkat berisi langkah pertama yang perlu diambil.
+- Setiap _alert_ punya pemilik dan tautan ke _runbook_, yaitu dokumen singkat berisi langkah pertama yang perlu diambil.
 - Jumlah panggilan diukur. Target Lumbung adalah rata-rata tidak lebih dari dua panggilan di luar jam kerja per minggu untuk setiap rotasi _on-call_.
 
 Dasbor mengikuti prinsip yang mirip. Dasbor yang baik menjawab satu pertanyaan, bukan memuat 60 panel yang tidak pernah dibaca. Lumbung menyusunnya berlapis. Lapis pertama berisi status SLO semua layanan. Lapis kedua berisi metrik RED setiap _service_. Lapis ketiga berisi metrik USE dan dependensi. Dari setiap grafik latensi, ada tautan ke contoh _trace_ pada titik waktu yang sama, sehingga perpindahan dari gejala ke penyebab hanya butuh satu klik.
 
-Observabilitas juga perlu dijaga saat sistem berubah. Di Lumbung, sebuah fitur belum dianggap selesai sebelum memenuhi tiga syarat. _Endpoint_ baru harus muncul di metrik RED. Panggilan ke dependensi eksternal yang baru harus dibungkus _span_ dengan atribut yang berguna. Alur bisnis yang baru harus punya minimal satu panel di dasbor tim. Ketiganya masuk daftar periksa _pull request_, sehingga tidak bergantung pada ingatan siapa pun.
+Observabilitas juga perlu dijaga saat sistem berubah. Di Lumbung, sebuah fitur belum dianggap selesai sebelum memenuhi tiga syarat. _Endpoint_ baru harus muncul di metrik RED. Setiap panggilan ke dependensi eksternal yang baru harus punya _span_ dengan atribut yang berguna. Alur bisnis yang baru harus punya minimal satu panel di dasbor tim. Ketiganya masuk daftar periksa _pull request_, sehingga tidak bergantung pada ingatan siapa pun.
 
 #ai-corner(judul: [Trace untuk pemanggilan LLM])[
-  Satu pertanyaan ke Tanya Lumbung melewati beberapa tahap: menulis ulang kueri, mencari potongan dokumen, memanggil _tool_, lalu memanggil LLM untuk jawaban akhir. Saat jawaban lambat, mahal, atau salah, Dimas perlu tahu tahap mana penyebabnya. _Trace_ yang sama seperti untuk checkout bisa dipakai, dengan atribut tambahan khas LLM: nama model, jumlah token masukan dan keluaran, waktu sampai token pertama, dan biaya.
+  Satu pertanyaan ke Tanya Lumbung melewati beberapa tahap: menulis ulang kueri, mencari potongan dokumen, memanggil _tool_, lalu memanggil LLM untuk jawaban akhir. Saat jawaban lambat, mahal, atau salah, Dimas perlu tahu tahap mana penyebabnya. Dimas bisa memakai _trace_ yang sama seperti untuk checkout, dengan atribut tambahan khas LLM: nama model, jumlah token masukan dan keluaran, waktu sampai token pertama, dan biaya.
 
   OpenTelemetry punya konvensi penamaan untuk atribut ini, misalnya `gen_ai.request.model` dan `gen_ai.usage.input_tokens`, walaupun statusnya masih dalam pengembangan. @kode-15-llm menunjukkan _span_ di sekitar panggilan `LLMClient`.
 
@@ -441,7 +441,7 @@ Observabilitas juga perlu dijaga saat sistem berubah. Di Lumbung, sebuah fitur b
     caption: [_Span_ untuk satu panggilan LLM dengan jumlah token dan biaya.],
   ) <kode-15-llm>
 
-  Isi _prompt_ dan jawaban tidak disimpan sebagai atribut _span_, karena sering berisi data pribadi pelanggan dan ukurannya besar. Lumbung menyimpannya di tempat terpisah, dengan penyamaran dan masa simpan yang lebih pendek. #bab(21) membahas cara memakai _trace_ ini untuk evaluasi kualitas jawaban.
+  Lumbung tidak menyimpan isi _prompt_ dan jawaban sebagai atribut _span_, karena isinya sering memuat data pribadi pelanggan dan ukurannya besar. Keduanya masuk ke penyimpanan terpisah, dengan penyamaran dan masa simpan yang lebih pendek. #bab(21) membahas cara memakai _trace_ ini untuk evaluasi kualitas jawaban.
 ]
 
 #block(breakable: false, daftar-periksa(
@@ -451,7 +451,7 @@ Observabilitas juga perlu dijaga saat sistem berubah. Di Lumbung, sebuah fitur b
   [Apakah ada label metrik dengan nilai tak terbatas, seperti id pengguna atau URL lengkap?],
   [Apakah konteks _trace_ diteruskan lewat HTTP dan lewat _header_ pesan Kafka?],
   [Apakah setiap layanan penting punya SLI dari sudut pandang pengguna, SLO, dan kebijakan tertulis saat _error budget_ habis?],
-  [Apakah setiap alert yang memanggil orang butuh tindakan saat itu juga, dan punya _runbook_?],
+  [Apakah setiap _alert_ yang memanggil orang butuh tindakan saat itu juga, dan punya _runbook_?],
 ))
 
 #latihan(
@@ -459,5 +459,5 @@ Observabilitas juga perlu dijaga saat sistem berubah. Di Lumbung, sebuah fitur b
   [Sebuah _endpoint_ menerima 50 permintaan per detik. Hitung _error budget_ dalam jumlah permintaan per 30 hari untuk SLO 99,5% dan 99,95%. Berapa _burn rate_ jika 2% permintaan gagal selama satu jam?],
   [Ubah @kode-15-log agar nilai di kolom tambahan yang berisi nomor telepon atau email otomatis disamarkan sebelum ditulis.],
   [Gambar _waterfall_ untuk satu permintaan di sistem Anda berdasarkan pemahaman Anda sendiri. Jika sudah ada _tracing_, bandingkan dengan _trace_ yang sebenarnya. Di mana tebakan Anda paling meleset?],
-  [Kumpulkan semua alert yang berbunyi di tim Anda selama sebulan terakhir. Berapa persen yang benar-benar butuh tindakan saat itu juga? Alert mana yang bisa diganti alert _burn rate_?],
+  [Kumpulkan semua _alert_ yang berbunyi di tim Anda selama sebulan terakhir. Berapa persen yang benar-benar butuh tindakan saat itu juga? _Alert_ mana yang bisa diganti _alert burn rate_?],
 )
