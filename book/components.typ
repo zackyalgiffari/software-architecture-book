@@ -3,7 +3,8 @@
 
 #let _kotak(label, warna-garis, warna-latar, judul, body) = block(
   width: 100%,
-  breakable: true,
+  // Kotak tidak dipotong antarhalaman supaya judulnya tidak tertinggal sendirian.
+  breakable: false,
   above: 1.4em,
   below: 1.4em,
   inset: (x: 11pt, top: 9pt, bottom: 10pt),
@@ -40,7 +41,7 @@
 /// Daftar periksa keputusan di akhir bab.
 #let daftar-periksa(..butir) = {
   v(0.6em)
-  block(width: 100%, breakable: true, inset: (x: 11pt, y: 10pt), radius: 2pt, stroke: 0.6pt + warna.garis)[
+  block(width: 100%, breakable: false, inset: (x: 11pt, y: 10pt), radius: 2pt, stroke: 0.6pt + warna.garis)[
     #text(font: font-sans, size: 7.6pt, weight: "bold", tracking: 1.5pt, fill: warna.aksen)[DAFTAR PERIKSA]
     #v(0.2em)
     #set text(size: 9.6pt)
