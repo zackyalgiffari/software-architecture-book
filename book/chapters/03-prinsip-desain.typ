@@ -169,7 +169,7 @@ SOLID adalah lima prinsip desain berorientasi objek yang dikumpulkan Robert C. M
 
 Prinsip ini sering diartikan "satu kelas hanya melakukan satu hal". Arti itu terlalu kabur untuk dipakai. Martin sendiri kemudian merumuskannya ulang: sebuah modul seharusnya hanya bertanggung jawab kepada satu aktor.#footnote[Robert C. Martin, _Clean Architecture_, Prentice Hall, 2017.] Aktor adalah kelompok orang yang meminta perubahan.
 
-Kelas `LaporanPemasok` di Lumbung dulu punya tiga metode: `hitung_komisi()`, `susun_email()`, dan `simpan_arsip()`. Ketiganya terlihat berhubungan, karena sama-sama tentang laporan pemasok. Namun permintaan perubahannya datang dari tiga pihak. Tim Keuangan mengubah rumus komisi. Tim Pemasok mengubah isi email. Tim Platform mengubah aturan berapa lama arsip disimpan. Setiap perubahan dari satu pihak berisiko merusak kebutuhan pihak lain, persis seperti `hitung_total()`. Setelah dipecah menjadi tiga kelas, setiap tim mengubah kelasnya sendiri.
+Kelas `LaporanPemasok` di Lumbung dulu punya tiga metode: `hitung_komisi()`, `susun_email()`, dan `simpan_arsip()`. Ketiganya terlihat berhubungan, karena sama-sama tentang laporan pemasok. Namun permintaan perubahannya datang dari tiga pihak. Tim keuangan mengubah rumus komisi. Tim kemitraan pemasok mengubah isi email. Tim platform mengubah aturan berapa lama arsip disimpan. Setiap perubahan dari satu pihak berisiko merusak kebutuhan pihak lain, persis seperti `hitung_total()`. Setelah dipecah menjadi tiga kelas, setiap tim mengubah kelasnya sendiri.
 
 === Open-Closed Principle
 
