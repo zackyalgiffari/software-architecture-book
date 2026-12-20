@@ -6,7 +6,7 @@
 
 Versi pertama Tanya Lumbung dibuat Dimas dalam satu minggu. Caranya sederhana: semua isi halaman FAQ, sekitar 40 halaman teks, dimasukkan ke dalam _prompt_ bersama pertanyaan pelanggan. Untuk pertanyaan umum seperti "berapa lama pengiriman ke Medan?", hasilnya cukup bagus.
 
-Masalah muncul setelah tim Dukungan Pelanggan ingin menambahkan dokumen lain: kebijakan pengembalian dana, syarat promo, panduan untuk pemasok, dan ribuan catatan tiket lama. Totalnya sekitar 9.000 halaman. Teks sebanyak itu tidak muat di satu _prompt_. Seandainya muat pun, biayanya sekitar Rp400 per pertanyaan, dan waktu tunggu jawaban naik menjadi belasan detik.
+Masalah muncul setelah tim Dukungan Pelanggan ingin menambahkan dokumen lain: kebijakan pengembalian dana, syarat promo, panduan untuk pemasok, dan ribuan catatan tiket lama. Totalnya sekitar 9.000 halaman. Teks sebanyak itu tidak muat di satu _prompt_. Seandainya muat pun, biayanya ribuan rupiah per pertanyaan, bahkan dengan model termurah, dan waktu tunggu jawaban naik menjadi belasan detik.
 
 Ada masalah yang lebih serius. Pada Maret 2025, kebijakan pengembalian dana berubah dari 7 hari menjadi 3 hari untuk produk segar. Tanya Lumbung tetap menjawab "7 hari" selama dua minggu, karena salinan FAQ di dalam _prompt_ tidak ikut diperbarui. Beberapa pelanggan menuntut pengembalian dana berdasarkan jawaban itu.
 
@@ -24,7 +24,7 @@ Ada tiga keuntungan langsung dibanding memasukkan semua dokumen ke _prompt_:
 - Dokumen bisa diperbarui tanpa mengubah _prompt_ atau model. Saat kebijakan berubah, cukup indeksnya yang diperbarui.
 - Jawaban bisa menyertakan sumber. Pelanggan dan tim Dukungan Pelanggan bisa mengecek dari mana jawaban berasal.
 
-Dari sisi arsitektur, sistem RAG terdiri atas dua _pipeline_ yang berjalan terpisah. @gbr-19-dua-jalur menunjukkan keduanya. _Pipeline_ ingestion berjalan di latar belakang: ia membaca dokumen, memotongnya, mengubahnya menjadi vektor, lalu menyimpannya. _Pipeline_ kueri berjalan setiap kali ada pertanyaan: ia mencari potongan yang relevan, menyusun _prompt_, lalu memanggil LLM.
+Dari sisi arsitektur, sistem RAG terdiri atas dua _pipeline_ yang berjalan terpisah. @gbr-19-dua-jalur menunjukkan keduanya. _Pipeline_ ingestion berjalan di latar belakang: ia membaca dokumen, memotongnya, mengubahnya menjadi vektor (deretan angka yang mewakili makna teks), lalu menyimpannya. _Pipeline_ kueri berjalan setiap kali ada pertanyaan: ia mencari potongan yang relevan, menyusun _prompt_, lalu memanggil LLM.
 
 #gambar(
   arsitektur(
@@ -61,7 +61,7 @@ Kualitas jawaban RAG ditentukan lebih banyak oleh _pipeline_ ingestion daripada 
 
 _Pipeline_ ingestion Lumbung punya lima tahap.
 
-1. Ambil dokumen dari sumbernya. Lumbung punya empat sumber: CMS untuk FAQ, folder kebijakan dalam bentuk PDF, deskripsi produk dari service Katalog, dan tiket dukungan yang sudah ditutup.
+1. Ambil dokumen dari sumbernya. Lumbung punya empat sumber: CMS untuk FAQ, folder kebijakan dalam bentuk PDF, deskripsi produk dari _service_ Katalog, dan tiket dukungan yang sudah ditutup.
 2. Ubah ke teks bersih. PDF diubah ke teks dengan tetap menyimpan struktur judul. Tabel diubah ke format baris yang bisa dibaca. Bagian yang tidak berguna seperti _header_, _footer_, dan nomor halaman dibuang.
 3. Potong menjadi bagian-bagian kecil (_chunking_). Subbab berikutnya membahas tahap ini.
 4. Tambahkan metadata ke setiap potongan: sumber, judul dokumen, tanggal berlaku, kategori, dan siapa yang boleh melihatnya.
@@ -280,7 +280,7 @@ _Reranker_ adalah model yang menerima pasangan pertanyaan dan satu potongan seka
   label: <gbr-19-recall>,
 )
 
-Perhatikan bahwa perbedaan terbesar ada di _k_ = 1 sampai 5. Pada _k_ = 20, ketiga konfigurasi tidak terlalu jauh. Ini masuk akal: _reranker_ tidak menemukan potongan baru, ia hanya menaikkan potongan yang tepat ke urutan atas. Karena _prompt_ Lumbung hanya memuat 5 potongan, kenaikan dari 0,66 ke 0,88 pada _k_ = 5 berarti 22% pertanyaan tambahan kini punya bahan jawaban yang benar.
+Perhatikan bahwa perbedaan terbesar ada di _k_ = 1 sampai 5. Pada _k_ = 20, ketiga konfigurasi tidak terlalu jauh. Ini masuk akal: _reranker_ tidak menemukan potongan baru, ia hanya menaikkan potongan yang tepat ke urutan atas. Karena _prompt_ Lumbung hanya memuat 5 potongan, angka pada _k_ = 5 yang paling penting. Kenaikan dari 0,66 (vektor saja) ke 0,88 (_hybrid_ + _reranker_) berarti 22% pertanyaan tambahan kini punya bahan jawaban yang benar.
 
 #tradeoff(judul: [Setiap tahap menambah latensi])[
   Di Lumbung, pencarian vektor dan kata kunci berjalan paralel dalam sekitar 40 ms. _Reranker_ untuk 50 kandidat menambah sekitar 120 ms. Untuk asisten percakapan dengan target token pertama 1,5 detik, 160 ms masih wajar. Untuk fitur pencarian produk yang harus terasa instan saat pengguna mengetik, Lumbung memakai _hybrid search_ tanpa _reranker_, lalu menjalankan _reranker_ hanya saat pengguna menekan Enter.
@@ -311,7 +311,7 @@ Setelah bagian pencarian siap, _pipeline_ kueri menyusun semuanya. @gbr-19-uruta
 
 Langkah pertama, menulis ulang kueri, sering terlewat. Dalam percakapan, pelanggan jarang menulis pertanyaan lengkap. Setelah bertanya tentang pengembalian dana, pelanggan mungkin bertanya "kalau sayur gimana?". Kalimat itu tidak bisa dicari sendirian. Model kecil yang murah diminta mengubahnya menjadi kueri mandiri, misalnya "batas waktu pengembalian dana untuk produk sayur", dengan melihat riwayat percakapan.
 
-Langkah terakhir adalah menyusun _prompt_. Ada tiga aturan yang Lumbung pegang. Pertama, setiap potongan diberi nomor sumber, dan model diminta menyebut nomor itu di jawabannya. Kedua, model diminta menjawab hanya dari konteks, dan mengatakan tidak tahu jika jawabannya tidak ada. Ketiga, instruksi sistem diletakkan terpisah dari teks dokumen, karena teks dokumen bisa berisi kalimat yang mencoba mengubah perilaku model. Bab 22 membahas risiko ini sebagai _prompt injection_ tidak langsung. @kode-19-jawab menunjukkan penyusunannya.
+Langkah terakhir adalah menyusun _prompt_. Ada tiga aturan yang Lumbung pegang. Pertama, setiap potongan diberi nomor sumber, dan model diminta menyebut nomor itu di jawabannya. Kedua, model diminta menjawab hanya dari konteks, dan mengatakan tidak tahu jika jawabannya tidak ada. Ketiga, instruksi sistem diletakkan terpisah dari teks dokumen, karena teks dokumen bisa berisi kalimat yang mencoba mengubah perilaku model. #bab(22) membahas risiko ini sebagai _prompt injection_ tidak langsung. @kode-19-jawab menunjukkan penyusunannya.
 
 #figure(
   ```python
