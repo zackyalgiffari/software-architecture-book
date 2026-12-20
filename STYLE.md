@@ -125,6 +125,7 @@ Pola di bawah membuat tulisan terdengar seperti keluaran chatbot. `tools/lint_st
 | gateway, API gateway | *gateway*, API *gateway* | "model *gateway*" untuk Bab 18 |
 | browser, mobile | *browser*, *mobile* | |
 | node, pod, repo | tegak | nama objek Kubernetes dan Git |
+| engineer, checkout | tegak | sudah lazim di tim produk Indonesia |
 | bug, debugging | *bug*, *debugging* | |
 | metrics / trace / tracing | metrik / *trace* / *tracing* | |
 | pipeline | *pipeline* | |

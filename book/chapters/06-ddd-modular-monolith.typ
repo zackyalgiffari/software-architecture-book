@@ -36,7 +36,7 @@ Satu hal yang sering terlewat: bahasa bersama hanya berlaku di dalam satu batas.
 
 == Subdomain: tidak semua bagian sama
 
-Domain Lumbung adalah jual beli bahan pangan. Domain sebesar ini terdiri atas beberapa subdomain. Literatur DDD membaginya menjadi tiga jenis. Subdomain inti (_core_) membuat bisnis Anda berbeda dari pesaing. Subdomain pendukung (_supporting_) dibutuhkan bisnis, tetapi tidak membedakan. Subdomain generik (_generic_) adalah masalah yang sama di banyak perusahaan, sehingga solusinya bisa dibeli. @tbl-06-subdomain menunjukkan pembagian di Lumbung.
+Domain Lumbung adalah jual beli bahan pangan. Domain sebesar ini terdiri atas beberapa subdomain. Buku-buku DDD, sejak Evans, membaginya menjadi tiga jenis. Subdomain inti (_core_) membuat bisnis Anda berbeda dari pesaing. Subdomain pendukung (_supporting_) dibutuhkan bisnis, tetapi tidak membedakan. Subdomain generik (_generic_) adalah masalah yang sama di banyak perusahaan, sehingga solusinya bisa dibeli. @tbl-06-subdomain menunjukkan pembagian di Lumbung.
 
 #figure(
   table(

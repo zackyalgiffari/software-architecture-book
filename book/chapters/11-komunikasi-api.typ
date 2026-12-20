@@ -8,7 +8,7 @@ Pada Agustus 2024, tim Pengiriman Lumbung merapikan API mereka. Status pengirima
 
 Sore harinya, keluhan mulai masuk. Halaman lacak pesanan di aplikasi Android versi lama menampilkan layar kosong. Aplikasi itu hanya mengenal lima nilai status dan berhenti merender saat menerima nilai keenam. Sekitar 18% pengguna masih memakai versi lama itu, dan mereka tidak bisa dipaksa memperbarui aplikasi dalam semalam.
 
-Tidak ada yang menulis kode buruk di cerita ini. Masalahnya ada di kontrak. Tim Pengiriman menganggap API itu milik mereka sendiri. Bagi tim Mobile, API itu janji yang tidak boleh berubah diam-diam. Begitu sistem terdiri atas beberapa _service_, cara bagian-bagiannya berbicara dan janji yang mereka buat satu sama lain menjadi keputusan arsitektur.
+Tidak ada yang menulis kode buruk di cerita ini. Masalahnya ada di kontrak. Tim Pengiriman menganggap API itu milik mereka sendiri. Bagi aplikasi Android yang sudah terpasang di ponsel pembeli, API itu janji yang tidak boleh berubah diam-diam. Begitu sistem terdiri atas beberapa _service_, cara bagian-bagiannya berbicara dan janji yang mereka buat satu sama lain menjadi keputusan arsitektur.
 
 Setelah bab ini, Anda akan bisa memilih antara komunikasi sinkron dan asinkron, merancang REST API yang bisa berubah tanpa merusak klien, dan menimbang REST, gRPC, serta GraphQL. Anda juga akan bisa membuat _webhook_ yang aman dikirim ulang dan menempatkan API gateway serta Backend for Frontend di tempat yang tepat.
 
@@ -389,7 +389,7 @@ FastAPI membuat dokumen OpenAPI secara otomatis dari _type hints_ dan model Pyda
 
 CI menjalankan dua pengecekan pada berkas itu. Pertama, alat pembanding OpenAPI seperti oasdiff menandai perubahan yang merusak, misalnya _field_ yang hilang atau tipe yang berubah. Kedua, klien TypeScript untuk web dan Kotlin untuk Android dibuat ulang dari dokumen yang sama. Kesalahan tipe muncul saat kompilasi, bukan di tangan pengguna.
 
-OpenAPI hanya menjelaskan apa yang ditawarkan penyedia. Ia tidak tahu bagian mana yang benar-benar dipakai klien. _Contract testing_ mengisi celah itu. Pada _consumer-driven contract_, setiap klien menuliskan harapannya sebagai tes, misalnya "saya memanggil `GET /v1/pesanan/{id}` dan butuh _field_ `status` serta `total`".#footnote[Ian Robinson, "Consumer-Driven Contracts: A Service Evolution Pattern", martinfowler.com, 2006.] Tes itu dijalankan di _pipeline_ milik penyedia. Jika tim Pengiriman mengubah sesuatu yang diandalkan tim Mobile, _pipeline_ Pengiriman gagal sebelum rilis. Salah satu alat untuk pola ini adalah Pact.
+OpenAPI hanya menjelaskan apa yang ditawarkan penyedia. Ia tidak tahu bagian mana yang benar-benar dipakai klien. _Contract testing_ mengisi celah itu. Pada _consumer-driven contract_, setiap klien menuliskan harapannya sebagai tes, misalnya "saya memanggil `GET /v1/pesanan/{id}` dan butuh _field_ `status` serta `total`".#footnote[Ian Robinson, "Consumer-Driven Contracts: A Service Evolution Pattern", martinfowler.com, 2006.] Tes itu dijalankan di _pipeline_ milik penyedia. Jika tim Pengiriman mengubah sesuatu yang diandalkan aplikasi _mobile_, _pipeline_ Pengiriman gagal sebelum rilis. Salah satu alat untuk pola ini adalah Pact.
 
 Seandainya Lumbung sudah punya tes kontrak pada Agustus 2024, insiden status pengiriman tidak akan lolos. Tes milik tim Mobile akan menyatakan "nilai `status` harus salah satu dari lima nilai ini". _Pipeline_ Pengiriman gagal, dan kedua tim berbicara sebelum perubahan dirilis, bukan sesudahnya.
 

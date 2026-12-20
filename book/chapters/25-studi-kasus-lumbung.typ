@@ -4,7 +4,7 @@
 
 = Studi Kasus End-to-End: Tanya Lumbung <bab-25>
 
-Pada Oktober 2025, Sari meminta Dimas menggambar arsitektur Tanya Lumbung di papan tulis. Dimas butuh 40 menit dan tiga warna spidol. Hasilnya penuh panah yang saling menyilang. Tanya Lumbung tumbuh sepotong demi sepotong sepanjang 2025: RAG setelah jawaban "7 hari" yang basi, _tool_ status pesanan, _guardrail_, _router_, dan dua jenis _cache_. Tim menambahkan hampir setiap potongan setelah sebuah insiden. Semua kodenya tinggal di dalam _service_ Dukungan Pelanggan, sehingga mengubah _retriever_ berarti ikut merilis ulang _helpdesk_ yang dipakai 200 petugas.
+Pada Oktober 2025, Sari meminta Dimas menggambar arsitektur Tanya Lumbung di papan tulis. Dimas butuh 40 menit dan tiga warna spidol. Hasilnya penuh panah yang saling menyilang. Tanya Lumbung tumbuh sepotong demi sepotong sepanjang 2025: RAG setelah jawaban "7 hari" yang basi, _tool_ status pesanan, _guardrail_, _router_, dan dua jenis _cache_. Tim menambahkan hampir setiap potongan setelah sebuah insiden. Semua kodenya tinggal di dalam _service_ Dukungan Pelanggan, yang dipisah dari aplikasi inti pada awal 2025, sehingga mengubah _retriever_ berarti ikut merilis ulang _helpdesk_ yang dipakai 200 petugas.
 
 Pada saat yang sama, Sari mendapat target untuk 2026. Tanya Lumbung harus menjadi pintu pertama untuk semua pertanyaan pelanggan di web dan aplikasi. Tingkat eskalasi ke petugas harus turun dari 11% ke paling tinggi 9%. Pelanggan juga harus bisa bertanya tentang riwayat pesanan dan pengembalian dana, bukan hanya status pengiriman.
 
