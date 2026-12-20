@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sys
+import textwrap
 from pathlib import Path
 
 
@@ -18,7 +19,7 @@ def main(argv: list[str]) -> int:
         for m in re.finditer(r"```python\n(.*?)```", teks, flags=re.S):
             total += 1
             baris = teks[: m.start()].count("\n") + 2
-            kode = m.group(1)
+            kode = textwrap.dedent(m.group(1))
             try:
                 compile(kode, f"{f}:{baris}", "exec")
             except SyntaxError as e:

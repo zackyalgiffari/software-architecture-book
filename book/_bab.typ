@@ -1,4 +1,7 @@
-// Kompilasi satu bab saja: typst compile --input bab=chapters/07-microservices.typ book/_bab.typ
+// Kompilasi satu bab saja: make bab N=07
 #import "template.typ": *
 #show: buku
-#include sys.inputs.at("bab")
+#let berkas = sys.inputs.at("bab")
+#let nomor = int(berkas.split("/").last().slice(0, 2))
+#counter(heading).update(nomor - 1)
+#include berkas

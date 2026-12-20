@@ -44,14 +44,18 @@
 #let bahaya(pos, judul, ket: none, ..args) = _node("bahaya", pos, judul, ket: ket, ..args)
 #let kotak(pos, judul, ket: none, ..args) = _node("netral", pos, judul, ket: ket, ..args)
 #let keputusan(pos, judul, ..args) = node(
-  pos, text(weight: "semibold", judul), shape: "diamond",
-  fill: rgb("#fffbea"), stroke: 0.8pt + rgb("#a37a00"), inset: 5pt, ..args,
+  pos, {
+    set par(justify: false, leading: 0.45em)
+    align(center, text(weight: "semibold", judul))
+  },
+  fill: rgb("#fffbea"), stroke: 0.8pt + rgb("#a37a00"), corner-radius: 9pt, inset: 7pt, ..args,
 )
 
 // Batas sistem / zona: kotak putus-putus yang mengelilingi beberapa node.
 #let zona(enclose, label, warna-garis: rgb("#98a2b3"), ..args) = node(
   enclose: enclose,
-  align(top + left, text(size: 0.8em, weight: "semibold", fill: warna-garis)[#label]),
+  place(top + left, dx: -6pt, dy: -21pt, box(fill: white, inset: (x: 2pt),
+    text(size: 0.8em, weight: "semibold", fill: warna-garis)[#label])),
   stroke: (paint: warna-garis, thickness: 0.7pt, dash: "dashed"),
   fill: none, corner-radius: 5pt, inset: 11pt, snap: false, layer: -1,
   ..args,
@@ -69,24 +73,33 @@
 }
 
 // Figur standar. `isi` biasanya hasil arsitektur(...) atau grafik(...).
+// Diagram yang lebih lebar dari kolom teks diperkecil otomatis.
+#let muat(isi) = layout(ukuran => {
+  let m = measure(isi)
+  if m.width > ukuran.width {
+    scale(ukuran.width / m.width * 100%, reflow: true, isi)
+  } else { isi }
+})
+
 #let gambar(isi, caption, label: none) = {
-  let f = figure(isi, caption: caption, kind: image)
+  let f = figure(muat(isi), caption: caption, kind: image)
   if label == none { f } else [#f #label]
 }
 
 // Sequence diagram sederhana.
 // peserta: array nama; pesan: array (dari, ke, label) atau (dari, ke, label, "balas").
-#let urutan(peserta, pesan, lebar-kolom: 26mm, tinggi-baris: 7.5mm) = {
+#let urutan(peserta, pesan, lebar-kolom: 30mm, tinggi-baris: 7.5mm) = {
+  // lebar-kolom = jarak antarsumbu peserta; node selebar 70%, sisanya celah.
   set text(font: font-sans, size: 7.4pt)
   let n = pesan.len()
   diagram(
-    spacing: (lebar-kolom, tinggi-baris),
+    spacing: (lebar-kolom * 0.3, tinggi-baris),
     edge-stroke: 0.75pt + rgb("#475467"),
     mark-scale: 80%,
     ..peserta.enumerate().map(((i, p)) => node(
       (i, 0), text(weight: "semibold", p),
       fill: palet.service.fill, stroke: 0.8pt + palet.service.stroke,
-      corner-radius: 3pt, inset: 6pt, width: lebar-kolom * 0.85,
+      corner-radius: 3pt, inset: 6pt, width: lebar-kolom * 0.7,
     )),
     ..peserta.enumerate().map(((i, p)) => edge(
       (i, 0), (i, n + 1), stroke: (paint: rgb("#98a2b3"), thickness: 0.6pt, dash: "dashed"),

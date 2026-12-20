@@ -68,13 +68,14 @@ class Hasil:
 def ambil_prosa(teks: str) -> list[str]:
     """Kembalikan daftar paragraf prosa (kode, diagram, dan komentar dibuang)."""
     teks = re.sub(r"```.*?```", "\n", teks, flags=re.S)
+    teks = re.sub(r"#footnote\[[^\]]*\]", "", teks)
     baris_prosa: list[str] = []
     for baris in teks.splitlines():
         b = baris.strip()
         if not b or b.startswith("//"):
             baris_prosa.append("")
             continue
-        if b.startswith("#import") or b.startswith("="):
+        if b.startswith("#import") or b.startswith("=") or b.startswith("["):
             baris_prosa.append("")
             continue
         # baris yang jelas kode Typst (panggilan diagram, argumen, penutup)

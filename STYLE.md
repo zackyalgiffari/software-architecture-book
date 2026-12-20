@@ -213,3 +213,69 @@ Kepala setiap file bab:
 - Kotak: `#ai-corner(judul: [..])[..]`, `#tradeoff(judul: [..])[..]`, `#catatan[..]`, `#insiden(judul: [..])[..]`, `#definisi([_Istilah_])[..]`, `#adr(nomor: "007", judul: "..", konteks: [..], keputusan: [..], konsekuensi: [..])`, `#daftar-periksa([..], [..])`, `#latihan([..], [..])`.
 - Catatan kaki untuk sumber: `#footnote[Martin Fowler, "Microservices", 2014.]`. Hanya sumber yang benar-benar ada.
 - Kompilasi satu bab untuk cek: `make bab N=07`.
+
+## 10. Kontrak kode AI Lumbung
+
+Semua bab di Bagian V (dan AI Corner di bab lain) memakai antarmuka yang sama. Bab 18 memperkenalkannya secara lengkap; bab lain cukup memakainya.
+
+```python
+from collections.abc import AsyncIterator
+from typing import Any, Literal, Protocol
+
+from pydantic import BaseModel
+
+
+class Message(BaseModel):
+    role: Literal["system", "user", "assistant", "tool"]
+    content: str
+
+
+class ToolSpec(BaseModel):
+    name: str
+    description: str
+    parameters: dict[str, Any]  # JSON Schema
+
+
+class ToolCall(BaseModel):
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+class LLMResponse(BaseModel):
+    text: str
+    tool_calls: list[ToolCall] = []
+    input_tokens: int
+    output_tokens: int
+    model: str
+
+
+class LLMClient(Protocol):
+    async def generate(
+        self,
+        messages: list[Message],
+        *,
+        model: str,
+        max_tokens: int = 1024,
+        temperature: float = 0.2,
+        tools: list[ToolSpec] | None = None,
+    ) -> LLMResponse: ...
+
+    def stream(
+        self, messages: list[Message], *, model: str, max_tokens: int = 1024
+    ) -> AsyncIterator[str]: ...
+
+
+class EmbeddingClient(Protocol):
+    async def embed(self, texts: list[str]) -> list[list[float]]: ...
+```
+
+Nama model di contoh memakai alias milik Lumbung, bukan nama produk vendor: `"lumbung-besar"` (model paling mampu, mahal), `"lumbung-sedang"`, `"lumbung-kecil"` (murah dan cepat). Model *gateway* Lumbung (Bab 18) memetakan alias ini ke model vendor yang sedang dipakai. Dengan begitu buku ini tidak cepat usang saat nama model berganti.
+
+## 11. Jebakan sintaks Typst
+
+- `*kata*` di Typst berarti huruf **tebal**, bukan miring. Untuk miring selalu pakai `_kata_`.
+- Tanda `@` di prosa dibaca sebagai rujukan. Tulis `Recall\@k`, `user\@example.com`.
+- Tanda `#`, `$`, `<`, `>` di prosa juga bermakna khusus. Tulis `\#`, `\$`, atau masukkan ke dalam `` `kode` ``.
+- Rujukan ke bab lain memakai `#bab(12)`, bukan `@bab-12`, supaya satu bab tetap bisa dikompilasi sendirian.
+- Label teks pada `edge(...)` harus berupa content `[teks]`.

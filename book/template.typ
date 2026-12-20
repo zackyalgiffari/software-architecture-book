@@ -248,3 +248,9 @@
     ]
   ])
 }
+
+// Rujukan ke bab lain: #bab(12) -> "Bab 12", ditautkan jika bab itu ada di dokumen.
+#let bab(n) = context {
+  let l = label("bab-" + if n < 10 { "0" + str(n) } else { str(n) })
+  if query(l).len() > 0 { link(l)[Bab #n] } else [Bab #n]
+}
