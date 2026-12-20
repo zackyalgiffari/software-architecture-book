@@ -16,11 +16,11 @@ Pada akhir 2022, seluruh alur checkout Lumbung tinggal di satu fungsi _endpoint_
 
 Masalah pertama muncul saat tim ingin menerima pesanan borongan dari restoran lewat berkas CSV. Logika checkout tidak bisa dipakai ulang, karena fungsinya menerima objek permintaan HTTP dan melempar `HTTPException`. Seorang engineer akhirnya menyalin 120 baris ke skrip impor. Dua bulan kemudian aturan minimal belanja berubah, dan hanya satu salinan yang ikut diubah.
 
-Masalah kedua ada di tes. Untuk mengetes aturan minimal belanja, tes harus menyalakan PostgreSQL dan memanggil _sandbox_ milik penyedia pembayaran. Satu putaran tes butuh 25 menit. Saat _sandbox_ itu gangguan, tes gagal walaupun kodenya benar, dan tim mulai terbiasa menekan tombol "jalankan ulang".
+Masalah kedua ada di tes. Untuk mengetes aturan minimal belanja, tes harus menyalakan PostgreSQL dan memanggil _sandbox_ milik penyedia pembayaran. Satu putaran tes butuh 25 menit. Saat _sandbox_ itu terganggu, tes gagal walaupun kodenya benar, dan tim mulai terbiasa menekan tombol "jalankan ulang".
 
 Kedua masalah ini berakar sama: aturan bisnis bercampur dengan teknologi yang dipakai untuk menjalankannya. Bab ini membahas tiga gaya yang memisahkan keduanya dengan cara berbeda. Setelah membaca bab ini, Anda akan bisa menyusun aplikasi dalam lapisan dan tahu kapan susunan itu cukup. Anda juga akan bisa menerapkan Hexagonal Architecture di Python, membedakannya dari Clean Architecture, dan menilai kapan keduanya justru berlebihan.
 
-== Layered architecture sebagai titik awal
+== Layered Architecture sebagai titik awal
 
 Layered Architecture adalah gaya yang paling sering dipakai, kadang tanpa disadari. Kode dibagi menjadi lapisan mendatar. Setiap lapisan memegang satu jenis tanggung jawab teknis. Mark Richards dan Neal Ford menggambarkan empat lapisan yang paling umum: presentasi, bisnis, persistensi, dan basis data.#footnote[Mark Richards dan Neal Ford, _Fundamentals of Software Architecture_, O'Reilly, 2020.]
 
@@ -42,7 +42,7 @@ Layered Architecture adalah gaya yang paling sering dipakai, kadang tanpa disada
     node((1, 0.5), align(left, text(fill: warna.abu)[Lapisan tertutup: permintaan\ turun satu lapis demi satu lapis])),
     node((1, 2), align(left, text(fill: warna.abu)[Lapisan terbuka\ boleh dilompati])),
   ),
-  [Layered architecture di Lumbung. Panah menunjukkan arah panggilan dan arah dependensi, keduanya menuju basis data.],
+  [Layered Architecture di Lumbung. Panah menunjukkan arah panggilan dan arah dependensi, keduanya menuju basis data.],
   label: <gbr-05-lapisan>,
 )
 
@@ -54,19 +54,19 @@ Ada juga lapisan yang boleh dilompati, disebut lapisan terbuka (_open layer_). D
 
 Lapisan tertutup punya harga. Ambil contoh halaman "daftar kota tujuan kirim". _Router_ memanggil fungsi di lapisan bisnis, fungsi itu memanggil repositori, dan repositori menjalankan satu `SELECT`. Lapisan bisnis tidak menambah apa pun. Ia hanya meneruskan. Pola ini disebut _architecture sinkhole_: permintaan lewat begitu saja seperti air ke lubang pembuangan.
 
-Satu atau dua jalur seperti ini wajar. Yang perlu diperhatikan adalah proporsinya. Mark Richards menyarankan aturan 80-20.#footnote[Mark Richards, _Software Architecture Patterns_, O'Reilly, 2015.] Jika sekitar 20% permintaan hanya lewat, susunan lapisan masih sehat. Jika 80% permintaan hanya lewat, aplikasi Anda sebagian besar CRUD. Lapisan tertutup di aplikasi seperti itu lebih banyak menambah berkas daripada menambah nilai.
+Satu atau dua jalur seperti ini wajar. Yang perlu diperhatikan adalah proporsinya. Mark Richards menyarankan aturan 80-20.#footnote[Mark Richards, _Software Architecture Patterns_, O'Reilly, 2015.] Jika sekitar 20% permintaan hanya lewat, susunan lapisan masih sehat. Jika 80% permintaan hanya lewat, aplikasi Anda sebagian besar CRUD, dan Richards menyarankan membuka sebagian lapisan. Lapisan tertutup di aplikasi seperti itu lebih banyak menambah berkas daripada nilai.
 
-=== Kapan layered sudah cukup
+=== Kapan Layered sudah cukup
 
-Untuk aplikasi dengan aturan bisnis yang tipis, layered architecture adalah pilihan yang baik. Hampir semua engineer mengenalnya. _Framework_ seperti FastAPI dan Django sudah mengarahkan kode ke susunan ini. Engineer baru bisa langsung produktif tanpa belajar istilah baru.
+Untuk aplikasi dengan aturan bisnis yang tipis, Layered Architecture adalah pilihan yang baik. Hampir semua engineer mengenalnya. _Framework_ seperti FastAPI dan Django sudah mengarahkan kode ke susunan ini. Engineer baru bisa langsung produktif tanpa belajar istilah baru.
 
-Kelemahannya baru terasa saat aplikasi tumbuh. Pertama, lapisan dibagi menurut jenis teknis, bukan menurut fitur bisnis. Fitur seperti "pesanan borongan" menyentuh semua lapisan sekaligus, sehingga mudah bertabrakan dengan Hukum Conway yang dibahas di #bab(1). Kedua, dan ini lebih penting, arah dependensinya menuju basis data.
+Kelemahannya baru terasa saat aplikasi tumbuh. Pertama, lapisan dibagi menurut jenis teknis, bukan menurut fitur bisnis. Fitur seperti "pesanan borongan" menyentuh semua lapisan sekaligus. Jika tim juga dibagi per lapisan, satu fitur harus menunggu jadwal beberapa tim, seperti yang dialami Lumbung pada 2022 (#bab(1)). Kedua, dan ini lebih penting, arah dependensinya menuju basis data.
 
 Ada jalan tengah yang sering terlupa. Kode bisa dibagi menurut fitur bisnis dulu, lalu memakai lapisan di dalam setiap fitur. Folder `pesanan/`, `katalog/`, dan `promo/` masing-masing punya `router.py`, `layanan.py`, dan `repositori.py` sendiri. Susunan ini sering disebut _package by feature_. Perubahan satu fitur tetap berada di satu folder, dan tim yang berbeda jarang menyentuh berkas yang sama. #bab(6) membahas cara menentukan batas fitur-fitur itu.
 
 == Masalahnya ada di arah panah
 
-Di layered architecture, lapisan bisnis mengimpor lapisan persistensi, dan lapisan persistensi mengimpor SQLAlchemy. Jadi aturan minimal belanja, secara tidak langsung, bergantung pada SQLAlchemy dan PostgreSQL. Untuk menjalankan aturan itu di tes, Anda butuh basis data.
+Di Layered Architecture, lapisan bisnis mengimpor lapisan persistensi, dan lapisan persistensi mengimpor SQLAlchemy. Jadi aturan minimal belanja, secara tidak langsung, bergantung pada SQLAlchemy dan PostgreSQL. Untuk menjalankan aturan itu di tes, Anda butuh basis data.
 
 @kode-05-kusut menunjukkan bentuk paling ekstrem dari masalah ini. Ini versi checkout Lumbung pada 2022 setelah dipangkas. Lapisan-lapisannya bahkan sudah melebur menjadi satu fungsi.
 
@@ -117,7 +117,7 @@ Jalan keluarnya adalah membalik arah dependensi. #bab(3) membahas prinsip ini se
   label: <gbr-05-arah>,
 )
 
-Perhatikan panah di sisi kanan. _Adapter_ SQL masih mengimpor SQLAlchemy, dan itu wajar. Yang berubah adalah hubungan antara logika bisnis dan _adapter_. Sekarang _adapter_ yang bergantung pada logika bisnis, bukan sebaliknya. Logika bisnis berada di pusat dan tidak mengenal teknologi apa pun. Hexagonal dan Clean Architecture sama-sama dibangun dari ide ini.
+_Adapter_ SQL di sisi kanan masih mengimpor SQLAlchemy, dan itu wajar. Yang berubah adalah panah antara logika bisnis dan _adapter_: kini _adapter_ yang bergantung pada logika bisnis, bukan sebaliknya. Hexagonal Architecture dan Clean Architecture sama-sama dibangun dari ide ini.
 
 == Hexagonal Architecture: port dan adapter
 
@@ -136,7 +136,7 @@ Cockburn membedakan dua sisi. Sisi penggerak (_driving side_) berisi pihak yang 
     spacing: (10mm, 6mm),
     judul-kolom((0, -0.8), [Sisi penggerak (_driving_)], warna-teks: rgb("#2f6db3")),
     judul-kolom((3, -0.8), [Sisi yang digerakkan (_driven_)], warna-teks: rgb("#b8661a")),
-    svc((0, 0), [_Router_ FastAPI], ket: [checkout web & mobile]),
+    svc((0, 0), [_Router_ FastAPI], ket: [checkout web & _mobile_]),
     svc((0, 1), [Perintah CLI], ket: [impor pesanan borongan]),
     kotak((0, 2), [Tes otomatis], ket: [memakai _adapter_ palsu]),
     node((1.5, 1), align(center)[#text(weight: "bold", size: 9pt)[Inti aplikasi]\ #text(fill: warna.abu)[domain Pesanan\ _use case_ BuatPesanan]], shape: "hexagon", fill: rgb("#e8f1fb"), stroke: 1pt + rgb("#2f6db3"), width: 36mm, height: 28mm),
@@ -194,9 +194,9 @@ Kita mulai dari dalam. @kode-05-domain berisi objek domain `Pesanan` beserta dua
   caption: [Objek domain modul Pesanan. Uang disimpan sebagai bilangan bulat rupiah.],
 ) <kode-05-domain>
 
-Objek-objek ini sengaja dibuat sederhana. #bab(6) membahas cara memberi objek domain aturan yang lebih kaya, misalnya status yang hanya boleh berubah ke arah tertentu. Untuk bab ini, yang penting adalah letaknya: di pusat, tanpa dependensi ke luar.
+Objek-objek ini sengaja dibuat sederhana. #bab(6) membahas cara memberi objek domain aturan yang lebih kaya, misalnya status yang hanya boleh berubah ke arah tertentu.
 
-_Port_ ditulis di sebelahnya, seperti di @kode-05-port. Ketiganya mewakili tiga hal yang dibutuhkan `BuatPesanan` dari luar: tempat menyimpan pesanan, cara menagih, dan sumber harga.
+_Port_ ditulis di sebelahnya. @kode-05-port berisi tiga _port_, satu untuk setiap hal yang dibutuhkan `BuatPesanan` dari luar: tempat menyimpan pesanan, cara menagih, dan sumber harga.
 
 #figure(
   ```python
@@ -272,9 +272,9 @@ Perhatikan bahwa modul ini mendefinisikan kesalahannya sendiri, yaitu `Pembayara
   caption: [_Use case_ `BuatPesanan`. Kelas ini hanya mengenal _port_, bukan _adapter_.],
 ) <kode-05-usecase>
 
-Urutan simpan, tagih, lalu simpan lagi disengaja. Jika penyedia pembayaran gangguan, pesanan sudah tercatat dengan status `MENUNGGU_TAGIHAN` dan bisa ditagih ulang nanti. Menjaga konsistensi antara dua sistem seperti ini adalah topik besar yang dibahas di #bab(12).
+Urutan simpan, tagih, lalu simpan lagi disengaja. Jika penyedia pembayaran sedang gangguan, pesanan sudah tercatat dengan status `MENUNGGU_TAGIHAN` dan bisa ditagih ulang nanti. Menjaga konsistensi antara dua sistem seperti ini adalah topik besar yang dibahas di #bab(12).
 
-Berapa banyak _port_ yang perlu dibuat? Aturan yang saya pakai: satu _port_ untuk setiap lawan bicara di luar aplikasi, dinamai menurut kebutuhan aplikasi. Karena modul Pesanan berbicara dengan tiga pihak, ada tiga _port_. Jangan membuat _port_ untuk hal yang tidak pernah diganti dan tidak menyulitkan tes, misalnya fungsi format tanggal. _Port_ tanpa alasan hanya menambah satu lompatan saat orang membaca kode.
+Berapa banyak _port_ yang perlu dibuat? Aturan yang saya pakai: satu _port_ untuk setiap lawan bicara di luar aplikasi, dinamai menurut kebutuhan aplikasi. Jangan membuat _port_ untuk hal yang tidak pernah diganti dan tidak menyulitkan tes, misalnya fungsi format tanggal. _Port_ tanpa alasan hanya menambah satu lompatan saat orang membaca kode.
 
 === Adapter di sisi yang digerakkan
 
@@ -318,7 +318,7 @@ _Adapter_ pertama memenuhi `RepositoriPesanan` dengan PostgreSQL. Tugasnya mener
   caption: [_Adapter_ SQLAlchemy untuk _port_ `RepositoriPesanan`. Model tabel `PesananRow` terpisah dari objek domain `Pesanan`.],
 ) <kode-05-sql>
 
-Model tabel dan objek domain sengaja dipisah. Ini terasa seperti kerja dua kali, dan memang begitu. Imbalannya, skema tabel bisa berubah tanpa menyentuh aturan bisnis, dan aturan bisnis bisa berubah tanpa migrasi. Setiap pemanggilan `simpan()` juga menjadi satu transaksi. Aturan "satu transaksi untuk satu kelompok objek" ini dibahas lebih jauh di #bab(6).
+Model tabel dan objek domain sengaja dipisah. Ini terasa seperti kerja dua kali, dan memang begitu. Imbalannya, skema tabel bisa berubah tanpa menyentuh aturan bisnis, dan aturan bisnis bisa berubah tanpa migrasi.
 
 _Adapter_ kedua memenuhi `GerbangPembayaran` dengan memanggil API penyedia pembayaran. @kode-05-bayar menunjukkan bagian terpenting dari _adapter_ ini, yaitu menerjemahkan kesalahan.
 
@@ -393,9 +393,9 @@ Di sisi penggerak, _router_ FastAPI menerjemahkan HTTP menjadi perintah aplikasi
   caption: [_Adapter_ penggerak berupa _router_ FastAPI, ditambah fungsi yang merakit _adapter_ ke _port_.],
 ) <kode-05-router>
 
-Fungsi `rakit_buat_pesanan` adalah satu-satunya tempat yang tahu _adapter_ mana dipasang ke _port_ mana. Tempat seperti ini sering disebut _composition root_. Mengganti _adapter_, misalnya untuk penyedia pembayaran kedua, cukup dilakukan di fungsi ini. Perhatikan juga bahwa `id_pembeli` kini diambil dari identitas pengguna yang sedang masuk, bukan dari isi permintaan seperti di @kode-05-kusut.
+Fungsi `rakit_buat_pesanan` adalah _composition root_: satu-satunya tempat yang tahu _adapter_ mana dipasang ke _port_ mana. Mengganti _adapter_, misalnya untuk penyedia pembayaran kedua, cukup dilakukan di fungsi ini. Perhatikan juga bahwa `id_pembeli` kini diambil dari identitas pengguna yang sedang masuk, bukan dari isi permintaan seperti di @kode-05-kusut.
 
-Sesi basis data datang dari dependensi FastAPI, tetapi _commit_ terjadi di dalam `simpan()`. Cara ini cukup untuk `BuatPesanan`, karena setiap langkahnya hanya mengubah satu pesanan. Ada _use case_ lain yang perlu mengubah beberapa objek secara atomik, misalnya memecah satu pesanan menjadi dua pengiriman.
+Sesi basis data datang dari dependensi FastAPI, tetapi _commit_ terjadi di dalam `simpan()`. Cara ini cukup untuk `BuatPesanan`, karena setiap langkahnya hanya mengubah satu pesanan. #bab(6) menjelaskan mengapa satu transaksi sebaiknya memang hanya mengubah satu kelompok objek. Namun ada _use case_ yang perlu menyimpan dua hal secara atomik, misalnya pesanan beserta catatan _event_ yang harus dikirim ke modul lain (pola Outbox di #bab(12)).
 
 Untuk kasus seperti itu, transaksi sebaiknya dikendalikan _use case_ lewat _port_ tersendiri. Pola ini disebut Unit of Work, dari buku Martin Fowler _Patterns of Enterprise Application Architecture_.#footnote[Martin Fowler, _Patterns of Enterprise Application Architecture_, Addison-Wesley, 2002.] _Use case_ membuka unit kerja, memanggil beberapa repositori, lalu meminta unit kerja itu menyimpan semuanya. _Adapter_-nya membungkus `AsyncSession` milik SQLAlchemy.
 
@@ -485,7 +485,7 @@ Gaya arsitektur yang tidak terlihat di struktur folder biasanya cepat terlupakan
   label: <gbr-05-folder>,
 )
 
-Tiga folder utama mengikuti arah dependensi. `domain` hanya memakai pustaka standar Python. `aplikasi` hanya mengimpor `domain`. `adapter` boleh mengimpor keduanya, ditambah pustaka teknologi. Berkas `wiring.py` merakit semuanya.
+Aturannya: `domain` hanya memakai pustaka standar Python, `aplikasi` hanya mengimpor `domain`, dan `adapter` boleh mengimpor keduanya ditambah pustaka teknologi.
 
 Aturan ini mudah dilanggar tanpa sengaja. Satu baris `from sqlalchemy import select` di dalam _use case_ sudah cukup untuk membawa basis data kembali ke pusat. Lumbung menjaganya dengan import-linter, pustaka yang memeriksa impor terhadap kontrak di `pyproject.toml`. @kode-05-kontrak menunjukkan kontraknya.
 
@@ -539,11 +539,11 @@ Martin menggambar arsitektur sebagai lingkaran bersarang, seperti di @gbr-05-cle
 
 Satu aturan mengikat semua lingkaran, yang disebut aturan dependensi (_dependency rule_). Dependensi kode sumber hanya boleh mengarah ke dalam. Kode di lingkaran dalam tidak boleh menyebut nama apa pun dari lingkaran luar, baik fungsi, kelas, maupun format data. Aturan ini sama dengan yang dijaga kontrak import-linter tadi.
 
-=== Persamaan dan perbedaan dengan hexagonal
+=== Persamaan dan perbedaan dengan Hexagonal
 
-Jika Anda sudah menerapkan contoh hexagonal di atas, Anda sudah hampir menerapkan Clean Architecture. `Pesanan` adalah entitas. `BuatPesanan` adalah _use case_, yang oleh Martin juga disebut _interactor_. _Router_ FastAPI dan `RepositoriPesananSql` ada di lingkaran _adapter_.
+Jika Anda sudah menerapkan contoh Hexagonal di atas, Anda sudah hampir menerapkan Clean Architecture. `Pesanan` adalah entitas. `BuatPesanan` adalah _use case_, yang oleh Martin juga disebut _interactor_. _Router_ FastAPI dan `RepositoriPesananSql` ada di lingkaran _adapter_.
 
-Perbedaannya ada di tingkat aturan. Hexagonal hanya membagi dunia menjadi dalam dan luar, lalu tidak mengatur isi segi enamnya. Clean Architecture membagi bagian dalam menjadi entitas dan _use case_. Ia juga memberi nama untuk peran di lingkaran _adapter_: _controller_, _presenter_, dan _gateway_. Martin menyarankan agar data yang melintasi batas lingkaran berupa struktur sederhana, bukan entitas atau baris tabel.
+Perbedaannya ada di tingkat aturan. Hexagonal hanya membagi dunia menjadi dalam dan luar, tanpa mengatur isi segi enamnya. Clean Architecture membagi bagian dalam menjadi entitas dan _use case_. Ia juga memberi nama untuk peran di lingkaran _adapter_: _controller_, _presenter_, dan _gateway_. Martin menyarankan agar data yang melintasi batas lingkaran berupa struktur sederhana, bukan entitas atau baris tabel.
 
 Aturan tambahan itu berguna untuk tim besar yang butuh keseragaman. Harganya adalah jumlah kelas. Satu fitur sederhana di Clean Architecture versi penuh bisa melibatkan model permintaan, _use case_, model respons, _presenter_, dan _view model_. Sebagian besar tim di Lumbung mengambil aturan dependensinya, lalu melewatkan _presenter_ dan _view model_. _Router_ FastAPI cukup mengubah hasil _use case_ menjadi respons.
 
@@ -569,12 +569,12 @@ Di Python, _use case_ juga tidak harus berupa kelas. Fungsi biasa yang menerima 
 
 Hexagonal dan Clean Architecture bukan pilihan bawaan untuk semua kode. Keduanya membeli kemudahan tes dan kebebasan teknologi dengan lebih banyak berkas, lebih banyak penerjemahan data, dan satu lapis abstraksi tambahan. Untuk modul yang hampir seluruhnya CRUD, harga itu tidak sebanding.
 
-Contohnya di Lumbung adalah halaman admin untuk mengelola banner promo. Isinya membuat, membaca, mengubah, dan menghapus banner, ditambah satu validasi tanggal. Jika ditulis dengan hexagonal, satu kolom baru di tabel banner butuh perubahan di entitas, _port_, _adapter_ SQL, model Pydantic, dan _adapter_ palsu. Dengan layered sederhana, perubahan yang sama cukup menyentuh model tabel dan skema Pydantic.
+Contohnya di Lumbung adalah halaman admin untuk mengelola banner promo. Isinya membuat, membaca, mengubah, dan menghapus banner, ditambah satu validasi tanggal. Jika ditulis dengan Hexagonal, satu kolom baru di tabel banner butuh perubahan di entitas, _port_, _adapter_ SQL, model Pydantic, dan _adapter_ palsu. Dengan Layered sederhana, perubahan yang sama cukup menyentuh model tabel dan skema Pydantic.
 
 #tradeoff(judul: [Aturan praktis Lumbung])[
-  Lumbung memakai hexagonal untuk modul yang punya aturan bisnis nyata dan lebih dari satu dependensi luar yang sering berubah: Pesanan, Pembayaran, dan Pengiriman. Modul yang hampir seluruhnya CRUD, seperti banner promo dan pengaturan kota layanan, memakai layered sederhana.
+  Lumbung memakai Hexagonal untuk modul yang punya aturan bisnis nyata dan lebih dari satu dependensi luar yang sering berubah: Pesanan, Pembayaran, dan Pengiriman. Modul yang hampir seluruhnya CRUD, seperti banner promo dan pengaturan kota layanan, memakai Layered sederhana.
 
-  Jika modul CRUD kelak tumbuh aturan bisnis, tim memindahkannya saat itu. Memindahkan modul kecil ke hexagonal butuh satu atau dua hari. Memelihara hexagonal yang tidak perlu menambah biaya setiap minggu.
+  Jika modul CRUD kelak tumbuh aturan bisnis, tim memindahkannya saat itu. Memindahkan modul kecil ke Hexagonal butuh satu atau dua hari. Memelihara Hexagonal yang tidak perlu menambah biaya setiap minggu.
 ]
 
 Ada dua tanda bahwa _port_ dirancang kurang tepat. Tanda pertama adalah _port_ yang bocor. Contohnya `RepositoriPesanan` yang mengembalikan objek `Select` milik SQLAlchemy atau menerima parameter `sesi`. Teknologi masuk lagi ke pusat lewat pintu belakang.
@@ -584,21 +584,21 @@ Tanda kedua adalah _port_ yang meniru vendor. Nama metode dan parameternya disal
 
 === Memindahkan kode lama sedikit demi sedikit
 
-_Endpoint_ checkout di @kode-05-kusut tidak ditulis ulang dalam satu langkah. Lumbung memindahkannya ke bentuk hexagonal dalam empat _pull request_ kecil selama tiga minggu. Selama itu fitur lain tetap dirilis seperti biasa.
+_Endpoint_ checkout di @kode-05-kusut tidak ditulis ulang dalam satu langkah. Lumbung memindahkannya ke bentuk Hexagonal dalam empat _pull request_ kecil selama tiga minggu. Selama itu fitur lain tetap dirilis seperti biasa.
 
 1. Isi _endpoint_ dipindah ke fungsi `buat_pesanan()` di paket aplikasi. Fungsi ini masih memakai sesi SQLAlchemy dan klien HTTP secara langsung. Perilakunya tidak berubah sama sekali.
 2. Panggilan ke penyedia pembayaran dipindah ke balik _port_ `GerbangPembayaran`. Bagian ini didahulukan karena paling sulit dites dan paling sering membuat tes gagal secara acak.
 3. Akses basis data dipindah ke balik `RepositoriPesanan`, dan harga ke balik `KatalogHarga`.
 4. _Adapter_ palsu dan tes aturan bisnis ditulis. Sebagian besar tes lama yang butuh PostgreSQL dan _sandbox_ pembayaran dihapus. Yang tersisa hanya beberapa tes integrasi untuk setiap _adapter_.
 
-Setiap langkah bisa dirilis dan dibatalkan sendiri. Jika langkah ketiga ternyata bermasalah, manfaat langkah kedua tetap ada. Urutannya juga mengikuti rasa sakit, bukan urutan di diagram. Bagian yang paling sering merepotkan tim dikerjakan lebih dulu.
+Setiap langkah bisa dirilis dan dibatalkan sendiri. Jika langkah ketiga ternyata bermasalah, manfaat langkah kedua tetap ada. Urutannya juga mengikuti rasa sakit, bukan urutan di diagram.
 
-Satu kesalahan sempat terjadi di langkah kedua. Versi pertama `GerbangPembayaran` mengembalikan objek respons dari pustaka milik penyedia pembayaran, persis tanda kedua di atas. Kesalahan itu baru terlihat di langkah keempat. Membuat objek palsu milik vendor ternyata jauh lebih sulit daripada membuat `Tagihan` sendiri. _Port_ itu diubah sebelum langkah keempat selesai.
+Satu kesalahan sempat terjadi di langkah kedua. Versi pertama `GerbangPembayaran` mengembalikan objek respons dari pustaka milik penyedia pembayaran, sehingga kedua tanda di atas muncul sekaligus. Kesalahan itu baru terlihat di langkah keempat. Membuat objek palsu milik vendor ternyata jauh lebih sulit daripada membuat `Tagihan` sendiri. _Port_ itu diubah sebelum langkah keempat selesai.
 
 #ai-corner(judul: [`LLMClient` adalah port])[
-  Bagian V buku ini memakai satu antarmuka untuk semua pemanggilan model bahasa besar (LLM), yaitu `LLMClient`. Dari sudut pandang bab ini, `LLMClient` adalah _port_ di sisi yang digerakkan. Kode RAG di #bab(19) dan _agent_ di #bab(20) hanya mengenal _port_ ini. Mereka tidak tahu vendor mana yang menjawab.
+  Bagian V buku ini memakai satu antarmuka untuk semua pemanggilan model bahasa besar (LLM), yaitu `LLMClient`. Dari sudut pandang bab ini, `LLMClient` adalah _port_ di sisi yang digerakkan. Kode RAG di #bab(19), yang menjawab pertanyaan dengan bantuan dokumen yang dicari lebih dulu, hanya mengenal _port_ ini. Begitu juga _agent_ di #bab(20), yaitu program yang membiarkan model memilih langkah dan _tool_ berikutnya. Keduanya tidak tahu vendor mana yang menjawab.
 
-  Di belakang _port_ itu ada beberapa _adapter_. Lumbung punya satu _adapter_ untuk setiap vendor yang pernah dipakai, ditambah satu yang memanggil model _gateway_ internal. Saat Dimas memindahkan ringkasan ulasan ke model yang lebih murah, kode ringkasan tidak berubah sama sekali. Yang berubah hanya konfigurasi. Definisi lengkap _port_ ini ada di #bab(18).
+  Di belakang _port_ itu ada beberapa _adapter_. Lumbung punya satu _adapter_ untuk setiap vendor yang pernah dipakai, ditambah satu yang memanggil model _gateway_ internal, yaitu satu pintu yang meneruskan panggilan ke vendor yang sedang dipakai. Saat Dimas memindahkan ringkasan ulasan ke model yang lebih murah, kode ringkasan tidak berubah sama sekali. Yang berubah hanya konfigurasi. Definisi lengkap _port_ ini ada di #bab(18).
 
   _Adapter_ palsu untuk `LLMClient` sama bergunanya dengan _adapter_ palsu untuk repositori. @kode-05-llm-palsu mengembalikan jawaban yang sudah ditentukan tes dan mencatat pesan yang dikirim kepadanya.
 
@@ -628,7 +628,7 @@ Satu kesalahan sempat terjadi di langkah kedua. Versi pertama `GerbangPembayaran
     caption: [_Adapter_ palsu untuk _port_ `LLMClient`.],
   ) <kode-05-llm-palsu>
 
-  Tes yang memakai `LLMPalsu` cepat, gratis, dan hasilnya selalu sama. Tes ini cocok untuk mengecek alur: apakah riwayat percakapan ikut dikirim, apakah _tool_ dipanggil saat model memintanya, dan apakah jawaban kosong ditangani. Tes ini tidak bisa mengukur apakah jawaban model bagus. Untuk itu Anda butuh evaluasi dengan model sungguhan, yang dibahas di #bab(21).
+  Tes yang memakai `LLMPalsu` cepat, gratis, dan hasilnya selalu sama. Tes ini cocok untuk mengecek alur: apakah riwayat percakapan ikut dikirim, apakah _prompt_ sistem yang benar ikut terkirim, dan apakah jawaban kosong ditangani. Tes ini tidak bisa mengukur apakah jawaban model bagus. Untuk itu Anda butuh evaluasi dengan model sungguhan, yang dibahas di #bab(21).
 ]
 
 #daftar-periksa(
@@ -638,7 +638,7 @@ Satu kesalahan sempat terjadi di langkah kedua. Versi pertama `GerbangPembayaran
   [Apakah arah dependensi dijaga oleh pengecekan otomatis di CI?],
   [Apakah _adapter_ palsu berperilaku sama dengan _adapter_ sungguhan, dan adakah tes kontrak yang membuktikannya?],
   [Apakah kesalahan teknis diterjemahkan menjadi kesalahan aplikasi di _adapter_, sementara _bug_ tetap terlihat?],
-  [Apakah aturan bisnis modul ini cukup tebal untuk membayar biaya hexagonal, atau layered sederhana sudah cukup?],
+  [Apakah aturan bisnis modul ini cukup tebal untuk membayar biaya Hexagonal, atau Layered sederhana sudah cukup?],
 )
 
 #latihan(
@@ -646,5 +646,5 @@ Satu kesalahan sempat terjadi di langkah kedua. Versi pertama `GerbangPembayaran
   [Gambar ulang @gbr-05-heksagon untuk modul Pengiriman Lumbung. _Port_ apa saja yang dibutuhkan di sisi yang digerakkan? Siapa saja penggeraknya?],
   [Tulis _adapter_ untuk `GerbangPembayaran` yang beralih ke penyedia cadangan jika penyedia utama melempar `PembayaranTidakTersedia`. Di mana _adapter_ ini dirakit? Apakah `BuatPesanan` perlu berubah?],
   [Tulis tes kontrak untuk `RepositoriPesanan` sebagai fungsi yang menerima sebuah repositori, lalu jalankan terhadap `RepositoriPesananPalsu` dari @kode-05-tes. Perilaku apa saja yang harus sama di semua _adapter_?],
-  [Tulis ADR singkat yang menentukan modul mana di sistem Anda yang memakai hexagonal dan mana yang cukup layered. Sertakan syarat yang membuat sebuah modul perlu dipindah.],
+  [Tulis ADR singkat yang menentukan modul mana di sistem Anda yang memakai Hexagonal dan mana yang cukup Layered. Sertakan syarat yang membuat sebuah modul perlu dipindah.],
 )

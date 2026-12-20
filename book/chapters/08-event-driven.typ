@@ -19,11 +19,11 @@
 
 = Event-Driven Architecture, Event Sourcing, dan CQRS <bab-08>
 
-Pada 2023, fungsi `buat_pesanan()` di _modular monolith_ Lumbung mengerjakan tujuh hal. Ia menyimpan pesanan, mengurangi stok, mengirim email konfirmasi, mengirim notifikasi ke aplikasi, menambah poin loyalitas, memperbarui dasbor pemasok, dan mencatat data untuk tim analitik. Semua langkah itu berjalan berurutan di dalam satu permintaan HTTP.
+Pada 2022, fungsi `buat_pesanan()` di _monolith_ Lumbung mengerjakan tujuh hal. Ia menyimpan pesanan, mengurangi stok, mengirim email konfirmasi, mengirim notifikasi ke aplikasi, menambah poin loyalitas, memperbarui dasbor pemasok, dan mencatat data untuk tim analitik. Semua langkah itu berjalan berurutan di dalam satu permintaan HTTP.
 
-Saat Panen Raya 2023, penyedia email yang dipakai Lumbung melambat. Pengiriman satu email yang biasanya 80 ms naik menjadi 3 detik. Karena email dikirim di tengah proses checkout, p95 checkout ikut naik dari 600 ms menjadi lebih dari 4 detik. Pelanggan menunggu lama hanya karena email konfirmasi, padahal email itu boleh saja tiba semenit kemudian.
+Saat Panen Raya 2022, penyedia email yang dipakai Lumbung melambat. Pengiriman satu email yang biasanya 80 ms naik menjadi 3 detik. Karena email dikirim di tengah proses checkout, p95 checkout ikut naik dari 500 ms menjadi lebih dari 3 detik. Pelanggan menunggu lama hanya karena email konfirmasi, padahal email itu boleh saja tiba semenit kemudian.
 
-Masalah kedua datang lebih pelan, tetapi lebih mahal. Setiap tim yang ingin bereaksi terhadap pesanan baru harus mengubah `buat_pesanan()`, fungsi milik tim Pesanan. Tim Promo mengantre untuk poin loyalitas. Tim Pemasok mengantre untuk dasbor. Rina, _tech lead_ tim Pesanan, menghitung bahwa sepertiga _pull request_ yang ia tinjau dalam satu kuartal berasal dari tim lain.
+Masalah kedua datang lebih pelan, tetapi lebih mahal. Setelah Lumbung pindah ke _modular monolith_ pada 2023, `buat_pesanan()` menjadi milik tim Pesanan. Setiap tim yang ingin bereaksi terhadap pesanan baru harus mengubah fungsi itu. Tim Promo mengantre untuk poin loyalitas. Tim Katalog mengantre untuk dasbor pemasok. Rina, _tech lead_ tim Pesanan, menghitung bahwa sepertiga _pull request_ yang ia tinjau dalam satu kuartal berasal dari tim lain.
 
 Jalan keluarnya adalah membalik arah ketergantungan. Pesanan cukup mengumumkan bahwa sebuah pesanan baru saja dibuat. Siapa pun yang peduli bisa mendengarkan pengumuman itu dan bereaksi sendiri. Setelah bab ini, Anda akan bisa membedakan _event_ dari _command_, merancang konsumen yang aman terhadap pesan ganda, dan menjaga skema _event_ tetap kompatibel. Anda juga akan bisa menilai kapan Event Sourcing dan CQRS sepadan dengan biayanya.
 
@@ -35,7 +35,7 @@ _Command_ adalah permintaan agar sesuatu dikerjakan. Namanya berbentuk perintah,
 
 _Event_ adalah catatan bahwa sesuatu sudah terjadi. Namanya berbentuk lampau, misalnya `PesananDibuat` atau `PembayaranDiterima`. Pengirim tidak tahu siapa yang mendengarkan. Penerima tidak bisa menolak _event_, karena kejadiannya sudah lewat. Penerima hanya bisa memutuskan reaksinya.
 
-Perbedaan ini menentukan arah ketergantungan. Dengan _command_, Pesanan harus tahu bahwa ada Notifikasi, Promo, dan Pemasok. Dengan _event_, Pesanan hanya tahu bahwa ia mengumumkan `PesananDibuat`. Tim Pemasok bisa menambah reaksi baru tanpa menyentuh satu baris pun kode Pesanan.
+Perbedaan ini menentukan arah ketergantungan. Dengan _command_, Pesanan harus tahu bahwa ada Notifikasi, Promo, dan Pemasok. Dengan _event_, Pesanan hanya tahu bahwa ia mengumumkan `PesananDibuat`. Pemilik modul Pemasok bisa menambah reaksi baru tanpa menyentuh satu baris pun kode Pesanan.
 
 #catatan[
   Waspadai _event_ yang sebenarnya _command_ terselubung. Jika tim Pesanan menerbitkan `EmailKonfirmasiPerluDikirim` dan hanya Notifikasi yang diharapkan membacanya, itu _command_ yang diberi nama _event_. Ketergantungannya tetap ada, hanya tidak terlihat. Nama _event_ yang baik menggambarkan fakta di domain pengirim, bukan tugas untuk penerima.
@@ -50,9 +50,9 @@ Topologi broker tidak punya pengatur pusat. Setiap komponen menerbitkan _event_ 
 #gambar(
   arsitektur(
     spacing: (16mm, 5mm),
-    svc((0, 1.5), [Service Pesanan], name: <pesanan>),
+    svc((0, 1.5), [_Service_ Pesanan], name: <pesanan>),
     antrean((1, 1.5), [Topik pesanan], ket: [Kafka], name: <topik>),
-    svc((2, 0), [Notifikasi], ket: [email, push], name: <notif>),
+    svc((2, 0), [Notifikasi], ket: [email, _push_], name: <notif>),
     svc((2, 1), [Promo], ket: [poin loyalitas], name: <promo>),
     svc((2, 2), [Pemasok], ket: [dasbor penjualan], name: <pemasok>),
     svc((2, 3), [Analitik], ket: [gudang data], name: <analitik>),
@@ -62,15 +62,15 @@ Topologi broker tidak punya pengatur pusat. Setiap komponen menerbitkan _event_ 
     edge(<topik>, <pemasok>, "-|>"),
     edge(<topik>, <analitik>, "-|>"),
     bingkai((<notif>, <analitik>), rgb("#2f6db3")),
-    label-bingkai((2, 3.95), rgb("#2f6db3"), [Konsumen milik empat tim]),
+    label-bingkai((2, 3.95), rgb("#2f6db3"), [Konsumen milik tim lain]),
   ),
-  [Topologi broker di Lumbung. Service Pesanan hanya tahu topiknya. Konsumen baru bisa ditambah tanpa mengubah penerbit.],
+  [Topologi broker di Lumbung. _Service_ Pesanan hanya tahu topiknya. Konsumen baru bisa ditambah tanpa mengubah penerbit.],
   label: <gbr-08-pubsub>,
 )
 
 Topologi ini cocok untuk reaksi yang saling lepas. Notifikasi tidak perlu menunggu Promo. Jika Analitik mati selama satu jam, pesanan tetap berjalan, dan Analitik mengejar ketertinggalan setelah hidup kembali. Menambah konsumen baru juga tidak mengubah apa pun di sisi Pesanan.
 
-Kelemahannya, tidak ada satu tempat yang menunjukkan alur lengkap. Untuk menjawab "apa saja yang terjadi setelah `PesananDibuat`?", Anda harus membaca kode empat tim. Penanganan kesalahan juga tersebar. Jika poin loyalitas gagal ditambahkan, tidak ada komponen yang tahu bahwa alur bisnisnya belum lengkap.
+Kelemahannya, tidak ada satu tempat yang menunjukkan alur lengkap. Untuk menjawab "apa saja yang terjadi setelah `PesananDibuat`?", Anda harus membaca kode beberapa tim. Penanganan kesalahan juga tersebar. Jika poin loyalitas gagal ditambahkan, tidak ada komponen yang tahu bahwa alur bisnisnya belum lengkap.
 
 Topologi mediator menaruh satu komponen di tengah. Mediator menerima _event_ awal, lalu mengirim _command_ ke setiap langkah secara berurutan. Ia menunggu hasilnya dan memutuskan langkah berikutnya. Alurnya terlihat di satu tempat dan kesalahan ditangani terpusat. Harganya, mediator menjadi titik _coupling_ baru dan bisa tumbuh menjadi modul besar yang tahu terlalu banyak.
 
@@ -108,14 +108,14 @@ Topik adalah nama kategori _event_, misalnya `pesanan` atau `produk`. Penerbit m
 
 Partisi adalah potongan dari sebuah topik. Topik `pesanan` di Lumbung punya 12 partisi. Setiap partisi adalah log tersendiri. Setiap _event_ di dalamnya punya nomor urut yang disebut _offset_. Partisi membuat satu topik bisa ditulis dan dibaca secara paralel.
 
-Kunci menentukan partisi. Kafka menghitung _hash_ dari kunci untuk memilih partisi, sehingga _event_ dengan kunci yang sama selalu masuk ke partisi yang sama. Pesanan memakai `id_pesanan` sebagai kunci. Akibatnya, `PesananDibuat`, `PesananDibayar`, dan `PesananDikirim` untuk satu pesanan selalu terbaca dalam urutan yang benar. Kafka tidak menjamin urutan antarpartisi. Jadi urutan hanya berlaku per kunci, bukan untuk seluruh topik.
+Kunci menentukan partisi. Klien Kafka di sisi penerbit menghitung _hash_ dari kunci untuk memilih partisi, sehingga _event_ dengan kunci yang sama selalu masuk ke partisi yang sama. Pesanan memakai `id_pesanan` sebagai kunci. Akibatnya, `PesananDibuat`, `PesananDibayar`, dan `PesananDikirim` untuk satu pesanan selalu terbaca dalam urutan yang benar. Kafka tidak menjamin urutan antarpartisi. Jadi urutan hanya berlaku per kunci, bukan untuk seluruh topik.
 
 _Consumer group_ adalah sekelompok konsumen yang berbagi pekerjaan. Di dalam satu grup, setiap partisi dibaca oleh tepat satu konsumen. Grup yang berbeda membaca topik yang sama secara terpisah, masing-masing dengan posisi bacanya sendiri. @gbr-08-partisi menunjukkan dua grup yang membaca topik `pesanan`. Agar gambar tetap kecil, topiknya diperlihatkan dengan tiga partisi.
 
 #gambar(
   arsitektur(
     spacing: (15mm, 5mm),
-    svc((1, -1.4), [Service Pesanan], ket: [kunci: `id_pesanan`], name: <prod>),
+    svc((1, -1.4), [_Service_ Pesanan], ket: [kunci: `id_pesanan`], name: <prod>),
     antrean((1, 0), [Partisi 0], name: <p0>),
     antrean((1, 1), [Partisi 1], name: <p1>),
     antrean((1, 2), [Partisi 2], name: <p2>),
@@ -143,7 +143,7 @@ _Consumer group_ adalah sekelompok konsumen yang berbagi pekerjaan. Di dalam sat
 
 Retensi menentukan berapa lama _event_ disimpan. Bawaan Kafka adalah tujuh hari, terlepas dari sudah dibaca atau belum. Karena _event_ tidak hilang setelah dibaca, konsumen baru bisa membaca riwayat yang sudah lewat. Konsumen yang punya _bug_ juga bisa diulang dari _offset_ tertentu setelah _bug_ itu diperbaiki.
 
-Model ini punya dua akibat praktis. Pertama, jumlah partisi adalah batas paralelisme. Grup notifikasi dengan 12 partisi tidak akan lebih cepat dengan 20 konsumen, karena 8 konsumen akan menganggur. Kedua, kunci yang terlalu ramai membuat satu partisi kewalahan. Lumbung pernah mencoba memakai `id_pemasok` sebagai kunci topik stok. Satu koperasi besar dengan 4.000 produk membuat satu partisi menerima 30% lalu lintas, sementara partisi lain hampir kosong.
+Model ini punya dua akibat praktis. Pertama, jumlah partisi adalah batas paralelisme. Grup notifikasi dengan 12 partisi tidak akan lebih cepat dengan 20 konsumen, karena 8 konsumen akan menganggur. Kedua, kunci yang terlalu ramai membuat satu partisi kewalahan. Lumbung pernah mencoba memakai `id_pemasok` sebagai kunci topik stok. Koperasi sayur terbesar, dengan 1.800 penawaran (#bab(6)), membuat satu partisi menerima 30% lalu lintas, sementara partisi lain hampir kosong.
 
 == At-least-once dan konsumen idempoten
 
@@ -262,7 +262,7 @@ Ada dua arah kompatibilitas. Kompatibel mundur (_backward compatible_) berarti k
     [Perubahan], [Aman?], [Alasan],
     [Menambah _field_ opsional dengan nilai bawaan], [Ya], [Konsumen lama mengabaikannya. Konsumen baru memakai nilai bawaan saat membaca _event_ lama.],
     [Menambah _field_ wajib], [Tidak], [_Event_ lama tidak punya _field_ itu, sehingga konsumen baru gagal membacanya.],
-    [Menghapus _field_], [Hanya jika opsional], [Konsumen lama yang masih membacanya akan gagal.],
+    [Menghapus _field_], [Hanya jika opsional], [Konsumen lama yang masih mewajibkannya akan gagal.],
     [Mengganti nama _field_], [Tidak], [Sama dengan menghapus satu _field_ dan menambah _field_ wajib.],
     [Mengubah tipe, mis. `total_rupiah` dari angka ke teks], [Tidak], [Validasi di konsumen gagal, atau lebih buruk, data terbaca salah.],
     [Mengubah arti tanpa mengubah bentuk], [Tidak], [Paling berbahaya, karena tidak ada validator yang bisa mendeteksinya.],
@@ -277,9 +277,9 @@ _Schema registry_ memindahkan aturan kompatibilitas dari disiplin manusia ke pen
 Untuk perubahan yang memang tidak kompatibel, buat _event_ versi baru. Lumbung pernah menerbitkan `PesananDibuat` versi 1 dan versi 2 bersamaan selama satu bulan. Tim Pesanan memberi tahu semua tim konsumen, memantau siapa yang masih membaca versi 1, lalu berhenti menerbitkannya setelah pembacanya habis.
 
 #ai-corner(judul: [Event sebagai pemicu pipeline AI])[
-  Banyak fitur AI di Lumbung dipicu oleh _event_. `DokumenDiperbarui` dari CMS memicu ingestion ulang indeks Tanya Lumbung (#bab(19)). `UlasanDitambahkan` memicu pembaruan ringkasan ulasan produk. Pekerjaan ini lambat dan mahal, sehingga cocok dijalankan di latar belakang.
+  Banyak fitur AI di Lumbung dipicu oleh _event_. `DokumenDiperbarui` dari CMS memicu pemrosesan ulang dokumen (_ingestion_) ke indeks Tanya Lumbung (#bab(19)). `UlasanDitambahkan` memicu pembaruan ringkasan ulasan produk. Pekerjaan ini lambat dan mahal, sehingga cocok dijalankan di latar belakang.
 
-  Konsumen yang memanggil LLM punya masalah tambahan: setiap pemrosesan ulang berarti membayar token lagi. Pada awal 2025, Dimas merilis versi baru konsumen ringkasan ulasan dengan nama _consumer group_ baru. Grup baru belum punya _offset_ tersimpan, dan konfigurasinya memakai `auto.offset.reset=earliest`. Konsumen itu membaca ulang ulasan tujuh hari terakhir, sekitar 90.000 _event_, dan memanggil `lumbung-sedang` untuk setiap _event_. Tagihan LLM hari itu sebelas kali lipat dari biasanya.
+  Konsumen yang memanggil LLM (model bahasa besar) punya masalah tambahan: setiap pemrosesan ulang berarti membayar token lagi. Pada awal 2025, Dimas merilis versi baru konsumen ringkasan ulasan dengan nama _consumer group_ baru. Grup baru belum punya _offset_ tersimpan, dan konfigurasinya memakai `auto.offset.reset=earliest`. Konsumen itu membaca ulang ulasan tujuh hari terakhir, sekitar 90.000 _event_, dan memanggil `lumbung-sedang` untuk setiap _event_. Tagihan LLM hari itu sebelas kali lipat dari biasanya.
 
   Sejak itu, konsumen AI di Lumbung mengikuti tiga aturan. Pertama, kunci idempotensi dihitung dari isi masukan: _hash_ dari id produk, daftar id ulasan, versi _prompt_, dan alias model. Jika hasil untuk kunci itu sudah ada, LLM tidak dipanggil. Kedua, ringkasan tidak dibuat ulang untuk setiap ulasan. Konsumen menunggu 10 ulasan baru atau satu jam, mana yang lebih dulu. Ketiga, setiap konsumen punya batas biaya harian. Jika batas itu terlewati, konsumen berhenti dan memberi tahu pemiliknya.
 ]
@@ -386,7 +386,7 @@ Kesalahan yang paling sering terjadi saat menerapkan Event Sourcing adalah menca
   caption: [Event Sourcing untuk stok. `pesan_stok()` menangani _command_ dan boleh menolak. `terapkan()` menangani _event_ dan tidak pernah menolak.],
 ) <kode-08-stok>
 
-`pesan_stok()` menerima _command_, mengecek aturan bisnis, lalu menghasilkan _event_. `terapkan()` hanya menghitung. Membangun keadaan dari _snapshot_ cukup dengan `functools.reduce(terapkan, event_baru, snapshot)`. Jika `terapkan()` dibiarkan menolak _event_, satu aturan baru bisa membuat riwayat lama tidak bisa diputar ulang lagi.
+Dengan pemisahan ini, `terapkan()` cukup menghitung. Membangun keadaan dari _snapshot_ cukup dengan `functools.reduce(terapkan, event_baru, snapshot)`. Jika `terapkan()` dibiarkan menolak _event_, satu aturan baru bisa membuat riwayat lama tidak bisa diputar ulang lagi.
 
 Saya tidak menyarankan Event Sourcing sebagai gaya bawaan untuk seluruh sistem. Pakai untuk bagian yang menjadikan riwayat sebagai fitur bisnis, seperti buku besar keuangan, stok, atau alur persetujuan. Untuk sebagian besar data lain, tabel biasa dengan kolom `diubah_pada` sudah cukup.
 
@@ -398,7 +398,7 @@ Saya tidak menyarankan Event Sourcing sebagai gaya bawaan untuk seluruh sistem. 
 
 _Command Query Responsibility Segregation_ (CQRS) memisahkan model untuk menulis dari model untuk membaca.#footnote[Istilah ini dipopulerkan oleh Greg Young. Lihat Martin Fowler, "CQRS", martinfowler.com, 2011.] Idenya berasal dari prinsip _Command-Query Separation_ milik Bertrand Meyer. Menurut prinsip itu, metode yang mengubah keadaan sebaiknya tidak mengembalikan data, dan metode yang mengembalikan data sebaiknya tidak mengubah keadaan. CQRS membawa prinsip itu ke tingkat arsitektur.
 
-Alasannya, kebutuhan menulis dan membaca sering bertolak belakang. Model tulis Pesanan dirancang untuk menjaga aturan bisnis. Item tidak boleh ditambah setelah dibayar, dan total harus cocok dengan rinciannya. Halaman "Pesanan Saya" butuh hal lain: daftar pesanan dengan nama produk, foto, status pembayaran, dan status pengiriman terakhir. Data itu tersebar di empat _bounded context_. Menyusunnya dengan _join_ setiap kali halaman dibuka terlalu berat untuk 1,2 juta pengguna aktif bulanan.
+Alasannya, kebutuhan menulis dan membaca sering bertolak belakang. Model tulis Pesanan dirancang untuk menjaga aturan bisnis. Item tidak boleh ditambah setelah dibayar, dan total harus cocok dengan rinciannya. Halaman "Pesanan Saya" butuh hal lain: daftar pesanan dengan nama produk, foto, status pembayaran, dan status pengiriman terakhir. Data itu tersebar di empat _bounded context_ dengan basis data masing-masing. Menyusunnya dengan memanggil empat sumber setiap kali halaman dibuka terlalu berat untuk 1,2 juta pengguna aktif bulanan.
 
 @gbr-08-cqrs menunjukkan susunan yang dipakai Lumbung.
 
@@ -438,9 +438,9 @@ Jeda ini terlihat oleh pengguna. Seminggu setelah CQRS dirilis, tim Dukungan Pel
 
 1. Respons dari _endpoint_ pembuatan pesanan sudah berisi data pesanan lengkap. Aplikasi langsung menampilkannya di atas daftar tanpa menunggu model baca.
 2. Respons itu juga membawa nomor versi. Jika model baca belum mencapai versi tersebut, halaman menampilkan label "sedang diperbarui".
-3. Tombol "Bayar" mengirim kunci idempotensi, sehingga pesanan ganda tidak terbayar dua kali.
+3. Tombol "Buat pesanan" mengirim kunci idempotensi yang sama selama isi keranjang tidak berubah, sehingga pesanan yang dikirim ulang tidak tercatat dua kali.
 
-Pelajarannya jelas: jangan sembunyikan konsistensi akhir dari desain layar. Putuskan bersama _product manager_ apa yang dilihat pengguna selama jeda itu.
+Konsistensi akhir harus ikut dirancang di layar, bukan disembunyikan. Putuskan bersama _product manager_ apa yang dilihat pengguna selama jeda itu.
 
 == Kapan tidak memakai EDA
 

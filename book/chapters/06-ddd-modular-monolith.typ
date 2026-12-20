@@ -8,13 +8,13 @@
 
 = Domain-Driven Design dan Modular Monolith <bab-06>
 
-Pada awal 2023, Lumbung punya 30 engineer dalam lima tim dan sekitar 40.000 pesanan per hari. Kodenya masih satu aplikasi FastAPI dengan satu skema basis data. Tabel `products` sudah punya 63 kolom. Tim Katalog, Pemasok, Promo, dan Pesanan sama-sama membaca dan menulis ke tabel itu.
+Pada awal 2023, Lumbung punya 30 engineer dalam lima tim dan sekitar 40.000 pesanan per hari. Kodenya masih satu aplikasi FastAPI dengan satu skema basis data. Tabel `products` sudah punya 63 kolom. Tim Katalog, Promo, dan Pesanan sama-sama membaca dan menulis ke tabel itu. Tim Katalog juga memegang kode pengelolaan pemasok.
 
-Kolom yang paling sering membuat masalah bernama `is_active`. Bagi tim Katalog, kolom ini berarti produk tampil di pencarian. Bagi tim Pemasok, artinya pemasok masih menjual produk itu. Bagi tim Promo, artinya produk boleh ikut promo. Ketiga arti itu kebetulan selalu sejalan selama bertahun-tahun, sampai suatu hari tidak lagi.
+Kolom yang paling sering membuat masalah bernama `is_active`. Di pencarian, kolom ini berarti produk tampil di hasil pencarian. Di pengelolaan pemasok, artinya pemasok masih menjual produk itu. Di promo, artinya produk boleh ikut promo. Ketiga arti itu kebetulan selalu sejalan selama dua tahun, sampai suatu hari tidak lagi.
 
-Pada Januari 2023, sebuah koperasi beras menutup gudangnya selama lima hari untuk perbaikan atap. Tim Pemasok mengubah `is_active` menjadi `false` untuk 140 produk koperasi itu. Produknya hilang dari pencarian, sesuai harapan. Promo awal tahun untuk produk yang sama ikut berhenti, padahal sudah diiklankan. Sekitar 2.100 pesanan yang sudah dibayar juga tertahan, karena modul Pesanan menolak memproses produk yang tidak aktif.
+Pada Januari 2023, sebuah koperasi beras menutup gudangnya selama lima hari untuk perbaikan atap. Tim Katalog mengubah `is_active` menjadi `false` untuk 140 produk koperasi itu. Produknya hilang dari pencarian, sesuai harapan. Promo awal tahun untuk produk yang sama ikut berhenti, padahal sudah diiklankan. Sekitar 2.100 pesanan yang sudah dibayar juga tertahan, karena modul Pesanan menolak memproses produk yang tidak aktif.
 
-Masalahnya bukan nama kolom. Satu kata dipakai untuk tiga konsep, dan tiga tim berbagi satu model data untuk tiga kebutuhan. Domain-Driven Design (DDD) memberi alat untuk melihat masalah seperti ini. Modular monolith memberi cara menerapkan hasilnya di kode tanpa memecah aplikasi menjadi banyak _service_. Setelah membaca bab ini, Anda akan bisa menemukan batas konteks di domain Anda dan menggambar hubungan antarkonteks. Anda juga akan bisa menulis aggregate yang menjaga aturannya sendiri, lalu menyusun modular monolith yang batasnya diperiksa mesin.
+Masalahnya bukan nama kolom. Satu kata dipakai untuk tiga konsep, dan beberapa tim berbagi satu model data untuk tiga kebutuhan. Domain-Driven Design (DDD) memberi alat untuk melihat masalah seperti ini. _Modular monolith_ memberi cara menerapkan hasilnya di kode tanpa memecah aplikasi menjadi banyak _service_. Setelah membaca bab ini, Anda akan bisa menemukan batas konteks di domain Anda dan menggambar hubungan antarkonteks. Anda juga akan bisa menulis _aggregate_ yang menjaga aturannya sendiri, lalu menyusun _modular monolith_ yang batasnya diperiksa mesin.
 
 == Bahasa yang sama dengan bisnis
 
@@ -32,7 +32,7 @@ Berikut sebagian bahasa bersama di Lumbung. Daftar lengkapnya disimpan di reposi
 
 Kata-kata ini dipakai apa adanya di kode: kelas `Penawaran`, metode `cadangkan_stok()`, dan _event_ `PesananDibayar`. Istilah teknis seperti repositori dan _router_ tetap memakai istilah teknis.
 
-Satu hal yang sering terlewat: bahasa bersama hanya berlaku di dalam satu batas. Kata "produk" di tim Katalog dan kata "produk" di tim Pemasok tidak harus berarti sama. Memaksakan satu arti untuk seluruh perusahaan justru melahirkan kolom `is_active` tadi.
+Satu hal yang sering terlewat: bahasa bersama hanya berlaku di dalam satu batas. Kata "produk" di Katalog dan di pengelolaan pemasok tidak harus berarti sama. Memaksakan satu arti untuk seluruh perusahaan justru melahirkan kolom `is_active` tadi.
 
 == Subdomain: tidak semua bagian sama
 
@@ -121,7 +121,7 @@ Caranya sederhana. Orang bisnis dan engineer berkumpul di depan dinding panjang 
 
 Lumbung menjalankan lokakarya ini selama dua hari pada Februari 2023. Pesertanya 16 orang: engineer dari lima tim, dua staf gudang mitra, staf layanan pelanggan, dan bagian keuangan. Hasilnya sekitar 240 kejadian di dinding sepanjang sembilan meter.
 
-Batas konteks muncul di dua jenis tempat. Pertama, di tempat bahasa berubah. Saat alur berpindah dari pembeli ke pemasok, peserta berhenti menyebut "produk" dan mulai menyebut "penawaran". Kedua, di tempat tanggung jawab berpindah tangan. Setelah "Pesanan Dibayar", urusan berpindah dari tim Pesanan ke tim Pemasok dan Pengiriman.
+Batas konteks muncul di dua jenis tempat. Pertama, di tempat bahasa berubah. Saat alur berpindah dari pembeli ke pemasok, peserta berhenti menyebut "produk" dan mulai menyebut "penawaran". Kedua, di tempat tanggung jawab berpindah tangan. Setelah "Pesanan Dibayar", urusan berpindah dari Pesanan ke Pemasok dan Pengiriman.
 
 Hasil lokakarya adalah hipotesis, bukan keputusan akhir. Lumbung sempat menggabungkan Promo dan Katalog dalam satu konteks. Tiga bulan kemudian keduanya dipisah lagi, karena aturan promo tumbuh jauh lebih cepat daripada aturan katalog.
 
@@ -180,13 +180,13 @@ _Value object_ adalah objek yang ditentukan oleh nilainya, bukan identitasnya. U
 
 _Aggregate_ adalah sekelompok objek yang diperlakukan sebagai satu kesatuan saat data berubah. Satu objek di dalamnya menjadi akar (_aggregate root_). Kode dari luar hanya boleh berbicara dengan akar. Akar bertugas menjaga invarian, yaitu aturan yang harus selalu benar setelah setiap perubahan.
 
-Pesanan punya tiga invarian utama. Item hanya bisa ditambah sebelum checkout. Pesanan kosong tidak bisa di-checkout. Pesanan hanya bisa ditandai lunas jika jumlah bayarnya sama persis dengan total. @gbr-06-aggregate menunjukkan isi aggregate ini dan hubungannya dengan aggregate lain.
+Pesanan punya tiga invarian utama. Item hanya bisa ditambah sebelum checkout. Pesanan kosong tidak bisa di-checkout. Pesanan hanya bisa ditandai lunas jika jumlah bayarnya sama persis dengan total. @gbr-06-aggregate menunjukkan isi _aggregate_ ini dan hubungannya dengan _aggregate_ lain.
 
 #gambar(
   arsitektur(
     spacing: (12mm, 9mm),
-    judul-zona((1, -0.95), [Aggregate Pesanan: dijaga dalam satu transaksi], warna-teks: rgb("#2f6db3")),
-    svc((1, 0), [Pesanan], ket: [akar aggregate]),
+    judul-zona((1, -0.95), [_Aggregate_ Pesanan: dijaga dalam satu transaksi], warna-teks: rgb("#2f6db3")),
+    svc((1, 0), [Pesanan], ket: [akar _aggregate_]),
     kotak((0, 1), [ItemPesanan], ket: [hanya diubah lewat akar]),
     kotak((1, 1), [Uang], ket: [_value object_]),
     kotak((2, 1), [AlamatKirim], ket: [_value object_]),
@@ -194,13 +194,13 @@ Pesanan punya tiga invarian utama. Item hanya bisa ditambah sebelum checkout. Pe
     edge((1, 0), (1, 1), "-|>"),
     edge((1, 0), (2, 1), "-|>"),
     zona(((1, 0), (0, 1), (2, 1)), [], warna-garis: rgb("#2f6db3")),
-    ext((0, 2.5), [Penawaran], ket: [aggregate milik Pemasok]),
-    ext((2, 2.5), [Pembeli], ket: [aggregate milik Akun]),
+    ext((0, 2.5), [Penawaran], ket: [_aggregate_ milik Pemasok]),
+    ext((2, 2.5), [Pembeli], ket: [_aggregate_ milik Akun]),
     edge((0, 1), (0, 2.5), "--|>"),
     edge((2, 1), (2, 2.5), "--|>"),
     node((1, 2.5), text(size: 7.5pt, fill: warna.abu)[dirujuk lewat ID saja]),
   ),
-  [Aggregate Pesanan. Kode dari luar, misalnya _use case_ `BayarPesanan`, hanya memanggil metode akar. Aggregate lain dirujuk lewat ID, bukan dimuat sebagai objek.],
+  [_Aggregate_ Pesanan. Kode dari luar, misalnya _use case_ `BayarPesanan`, hanya memanggil metode akar. _Aggregate_ lain dirujuk lewat ID, bukan dimuat sebagai objek.],
   label: <gbr-06-aggregate>,
 )
 
@@ -254,34 +254,34 @@ Pesanan punya tiga invarian utama. Item hanya bisa ditambah sebelum checkout. Pe
           self.status = Status.DIBAYAR
           self.event.append(PesananDibayar(self.id, self.total))
   ```,
-  caption: [Akar aggregate `Pesanan`. Setiap metode mengecek invarian sebelum mengubah state.],
+  caption: [Akar _aggregate_ `Pesanan`. Setiap metode mengecek invarian sebelum mengubah state.],
 ) <kode-06-pesanan>
 
-Dua istilah terakhir sudah terlihat di kode. _Domain event_ adalah catatan tentang sesuatu yang sudah terjadi dan penting bagi orang bisnis, seperti `PesananDibayar`. Aggregate mencatatnya di daftar `event`, lalu _event_ itu diterbitkan setelah aggregate tersimpan. Repositori, yang sudah dibahas di #bab(5), menyimpan dan mengambil satu aggregate utuh. Karena itu Lumbung membuat satu repositori per aggregate, bukan satu per tabel.
+Dua istilah terakhir adalah _domain event_ dan repositori. _Domain event_ adalah catatan tentang sesuatu yang sudah terjadi dan penting bagi orang bisnis, seperti `PesananDibayar` di @kode-06-nilai. _Aggregate_ mencatatnya di daftar `event`, lalu _event_ itu diterbitkan setelah _aggregate_ tersimpan. Repositori, yang sudah dibahas di #bab(5), menyimpan dan mengambil satu _aggregate_ utuh. Karena itu Lumbung membuat satu repositori per _aggregate_, bukan satu per tabel.
 
 === Ukuran aggregate dan batas transaksi
 
-Vaughn Vernon merangkum beberapa aturan praktis untuk merancang aggregate.#footnote[Vaughn Vernon, "Effective Aggregate Design", bagian I–III, dddcommunity.org, 2011.] Dua aturan paling berpengaruh di Lumbung adalah membuat aggregate sekecil mungkin dan mengubah hanya satu aggregate dalam satu transaksi. Aggregate lain dirujuk lewat ID, bukan lewat objek. Konsistensi antar-aggregate dicapai belakangan lewat _event_.
+Vaughn Vernon merangkum beberapa aturan praktis untuk merancang _aggregate_.#footnote[Vaughn Vernon, "Effective Aggregate Design", bagian I–III, dddcommunity.org, 2011.] Dua aturan paling berpengaruh di Lumbung adalah membuat _aggregate_ sekecil mungkin dan mengubah hanya satu _aggregate_ dalam satu transaksi. _Aggregate_ lain dirujuk lewat ID, bukan lewat objek. Konsistensi antar-_aggregate_ dicapai belakangan lewat _event_. Sifat ini disebut konsistensi akhir (_eventual consistency_).
 
-Aggregate yang terlalu besar jarang terlihat salah di awal. Masalahnya baru muncul saat banyak orang mengubah aggregate yang sama pada waktu yang sama.
+_Aggregate_ yang terlalu besar jarang terlihat salah di awal. Masalahnya baru muncul saat banyak orang mengubah _aggregate_ yang sama pada waktu yang sama.
 
 #insiden(judul: [Satu koperasi, 1.800 penawaran, satu nomor versi])[
-  Model pertama modul Pemasok menjadikan `Pemasok` sebagai akar yang memuat semua penawarannya. Alasannya masuk akal: total stok tidak boleh melebihi kapasitas gudang pemasok. Supaya dua perubahan tidak saling menimpa, aggregate disimpan dengan nomor versi (_optimistic locking_). Penyimpanan ditolak jika versinya sudah berubah sejak data dibaca.
+  Model pertama modul Pemasok menjadikan `Pemasok` sebagai akar yang memuat semua penawarannya. Alasannya masuk akal: total stok tidak boleh melebihi kapasitas gudang pemasok. Supaya dua perubahan tidak saling menimpa, _aggregate_ disimpan dengan nomor versi (_optimistic locking_). Penyimpanan ditolak jika versinya sudah berubah sejak data dibaca.
 
-  Untuk pemasok kecil, model ini berjalan baik. Masalah muncul pada Oktober 2023 di koperasi sayur terbesar Lumbung, yang punya 1.800 penawaran. Setiap pagi pukul 05.00 sampai 07.00, petugas gudang memperbarui stok hasil panen. Pada jam yang sama, checkout pembeli mencadangkan stok. Setiap perubahan pada penawaran mana pun menaikkan versi aggregate yang sama. Sekitar 35% pembaruan stok koperasi itu ditolak dengan pesan "data sudah berubah". Pada satu pagi, 640 pesanan gagal mencadangkan stok dan dibatalkan otomatis.
+  Untuk pemasok kecil, model ini berjalan baik. Masalah muncul pada Oktober 2023 di koperasi sayur terbesar Lumbung, yang punya 1.800 penawaran. Setiap pagi pukul 05.00 sampai 07.00, petugas gudang memperbarui stok hasil panen. Pada jam yang sama, checkout pembeli mencadangkan stok. Setiap perubahan pada penawaran mana pun menaikkan versi _aggregate_ yang sama. Sekitar 35% pembaruan stok koperasi itu ditolak dengan pesan "data sudah berubah". Pada satu pagi, 640 pesanan gagal mencadangkan stok dan dibatalkan otomatis.
 
-  Perbaikannya, `Penawaran` menjadi aggregate sendiri dengan nomor versinya sendiri. Ia merujuk pemasoknya lewat `id_pemasok`. Aturan kapasitas gudang dicek saat stok ditambah, dan pelanggaran yang lolos muncul di laporan harian. Pemilik bisnis setuju, karena kapasitas gudang memang angka perkiraan, bukan batas yang kaku.
+  Perbaikannya, `Penawaran` menjadi _aggregate_ sendiri dengan nomor versinya sendiri. Ia merujuk pemasoknya lewat `id_pemasok`. Aturan kapasitas gudang dicek saat stok ditambah, dan pelanggaran yang lolos muncul di laporan harian. Pemilik bisnis setuju, karena kapasitas gudang memang angka perkiraan, bukan batas yang kaku.
 ]
 
-Aturan kedua, satu transaksi untuk satu aggregate, berangkat dari alasan yang sama. Transaksi yang mengubah pesanan dan stok sekaligus mengunci keduanya bersama. Jika sebuah alur harus mengubah dua aggregate, Lumbung memakai dua transaksi yang dihubungkan _event_. Pesanan disimpan lebih dulu, lalu _event_ membuat Pemasok mencadangkan stok. Di antara keduanya ada jeda singkat, dan kode harus siap jika langkah kedua gagal. #bab(8) dan #bab(12) membahas teknik untuk alur seperti ini.
+Aturan kedua, satu transaksi untuk satu _aggregate_, berangkat dari alasan yang sama. Transaksi yang mengubah pesanan dan stok sekaligus mengunci keduanya bersama. Jika sebuah alur harus mengubah dua _aggregate_, Lumbung memakai dua transaksi yang dihubungkan _event_. Pesanan disimpan lebih dulu, lalu _event_ membuat Pemasok mencadangkan stok. Di antara keduanya ada jeda singkat, dan kode harus siap jika langkah kedua gagal. #bab(8) dan #bab(12) membahas teknik untuk alur seperti ini.
 
 == Modular monolith
 
-DDD memberi batas. Modular monolith adalah cara menegakkan batas itu di dalam satu aplikasi. Aplikasinya tetap satu proses dan dirilis sebagai satu kesatuan. Di dalamnya, kode dibagi menjadi modul, satu modul untuk satu _bounded context_. Batas antarmodul dijaga seketat batas antar-_service_.
+DDD memberi batas. _Modular monolith_ adalah cara menegakkan batas itu di dalam satu aplikasi. Aplikasinya tetap satu proses dan dirilis sebagai satu kesatuan. Di dalamnya, kode dibagi menjadi modul, satu modul untuk satu _bounded context_. Batas antarmodul dijaga seketat batas antar-_service_.
 
 Lumbung memakai empat aturan.
 
-1. Satu modul untuk satu _bounded context_. Satu modul dimiliki satu tim, tetapi satu tim boleh memiliki beberapa modul.
+1. Satu modul untuk satu _bounded context_. Satu modul dimiliki satu tim, tetapi satu tim boleh memiliki beberapa modul. Tim Katalog, misalnya, memegang modul Katalog dan Pemasok sampai tim Pemasok dibentuk pada awal 2024.
 2. Setiap modul punya API publik di berkas `api.py` dan `event.py`. Modul lain hanya boleh mengimpor dua berkas itu.
 3. Setiap modul punya skema basis data sendiri di PostgreSQL. Tidak ada _join_ atau _foreign key_ lintas skema. Setiap modul memakai pengguna basis data sendiri yang hanya punya hak ke skemanya.
 4. Modul berkomunikasi lewat dua cara. Panggilan fungsi ke `api.py` dipakai jika pemanggil butuh jawaban saat itu juga. _Event_ dalam proses dipakai untuk mengabarkan sesuatu yang sudah terjadi.
@@ -311,7 +311,7 @@ Lumbung memakai empat aturan.
     zona(((0, 1), (3, 1)), [], warna-garis: rgb("#b8661a"), inset: 7pt),
     judul-zona((1.5, 1.75), [Satu klaster PostgreSQL, satu pengguna DB per modul], warna-teks: rgb("#b8661a")),
   ),
-  [Modular monolith Lumbung (empat dari sembilan modul). Garis tegas adalah panggilan fungsi lewat `api.py`; garis putus-putus adalah _event_ dalam proses. Tidak ada modul yang menyentuh skema milik modul lain.],
+  [_Modular monolith_ Lumbung (empat dari sembilan modul). Garis tegas adalah panggilan fungsi lewat `api.py`; garis putus-putus adalah _event_ dalam proses. Tidak ada modul yang menyentuh skema milik modul lain.],
   label: <gbr-06-modular>,
 )
 
@@ -337,7 +337,7 @@ Struktur foldernya mengikuti aturan yang sama, seperti di @gbr-06-folder. Setiap
   ├── pesanan/            # migrasi untuk skema "pesanan" saja
   └── katalog/
   ```,
-  [Struktur folder modular monolith Lumbung. Folder `bersama` adalah _shared kernel_ dan hanya boleh diubah atas persetujuan tim yang memakainya.],
+  [Struktur folder _modular monolith_ Lumbung. Folder `bersama` adalah _shared kernel_ dan hanya boleh diubah atas persetujuan tim yang memakainya.],
   label: <gbr-06-folder>,
 )
 
@@ -384,7 +384,7 @@ API publik modul sebaiknya mengembalikan objek data sederhana, bukan entitas int
 
 === Event dalam proses
 
-Sampai pertengahan 2023, Pesanan memanggil API modul lain satu per satu setelah pesanan dibuat. #bab(8) menceritakan mengapa cara itu bermasalah saat Panen Raya. Langkah pertama Lumbung untuk memperbaikinya adalah bus _event_ sederhana di dalam proses, seperti @kode-06-bus. Pada 2024, sebagian _event_ pindah ke Kafka.
+Sampai pertengahan 2023, Pesanan memanggil API modul lain satu per satu setelah pesanan dibuat. #bab(8) menceritakan masalah yang ditimbulkan cara ini sejak Panen Raya 2022. Salah satunya, setiap tim yang ingin bereaksi terhadap pesanan baru harus mengubah kode milik tim Pesanan. Langkah pertama Lumbung untuk memutus ketergantungan itu adalah bus _event_ sederhana di dalam proses, seperti @kode-06-bus. Pada 2024, sebagian _event_ pindah ke Kafka.
 
 #figure(
   ```python
@@ -422,15 +422,17 @@ Sampai pertengahan 2023, Pesanan memanggil API modul lain satu per satu setelah 
   caption: [Bus _event_ dalam proses. Modul penerbit tidak tahu siapa saja yang mendengar.],
 ) <kode-06-bus>
 
-_Use case_ `BayarPesanan` menyimpan aggregate Pesanan, lalu menerbitkan setiap _event_ di `pesanan.event` lewat bus. Promo menambah poin pembeli, dan Notifikasi mengirim bukti bayar. Pesanan tidak tahu siapa yang mendengar. Jika kelak ada modul baru yang peduli pada pembayaran, Pesanan tidak perlu diubah.
+_Use case_ `BayarPesanan` menyimpan _aggregate_ Pesanan, lalu menerbitkan setiap _event_ di `pesanan.event` lewat bus. Promo menambah poin pembeli, dan Notifikasi mengirim bukti bayar. Pesanan tidak tahu siapa yang mendengar. Jika kelak ada modul baru yang peduli pada pembayaran, Pesanan tidak perlu diubah.
 
-Bus seperti ini punya dua kelemahan. Pertama, jika proses mati setelah _commit_ tetapi sebelum _event_ diterbitkan, _event_ itu hilang. Kedua, penangan yang gagal hanya dicatat di log, tidak dicoba ulang. Untuk poin pembeli, Lumbung menerima risiko ini dan menambah pekerjaan rekonsiliasi harian yang mencocokkan pesanan lunas dengan poin yang sudah tercatat. Untuk reaksi yang tidak boleh hilang, seperti pengurangan stok, Lumbung memakai pola Transactional Outbox yang dibahas di #bab(12).
+Bus seperti ini punya tiga kelemahan. Pertama, jika proses mati setelah _commit_ tetapi sebelum _event_ diterbitkan, _event_ itu hilang. Kedua, penangan yang gagal hanya dicatat di log, tidak dicoba ulang. Ketiga, penangan berjalan berurutan di dalam permintaan yang sama, sehingga penangan yang lambat tetap memperlambat checkout. Karena itu `kirim_bukti_bayar()` hanya menaruh tugas di antrean latar belakang, bukan mengirim email sendiri.
+
+Untuk poin pembeli, Lumbung menerima dua risiko pertama dan menambah pekerjaan rekonsiliasi harian yang mencocokkan pesanan lunas dengan poin yang sudah tercatat. Untuk reaksi yang tidak boleh hilang, seperti pengurangan stok, Lumbung memakai pola Transactional Outbox yang dibahas di #bab(12).
 
 === Cerita migrasi Lumbung 2023
 
 Lumbung tidak menulis ulang aplikasinya. Mereka memindahkan kode sedikit demi sedikit selama sekitar sepuluh bulan, dari Februari sampai November 2023, sambil terus merilis fitur.
 
-1. Event Storming selama dua hari menghasilkan sembilan _bounded context_.
+1. Event Storming selama dua hari menghasilkan daftar awal _bounded context_. Setelah Promo dipisah lagi dari Katalog, jumlahnya menjadi sembilan.
 2. Kode dipindahkan ke paket per konteks tanpa mengubah perilaku. Langkah ini butuh enam minggu, kebanyakan untuk merapikan impor. Sejak itu Lumbung menyebut aplikasinya _modular monolith_, walaupun batasnya belum dijaga.
 3. Setiap modul mendapat `api.py`. Pembayaran dikunci lebih dulu setelah insiden QRIS di #bab(1), lalu modul lain menyusul. Kontrak import-linter dipasang dengan daftar pengecualian berisi 412 impor lintas modul yang sudah ada. Setiap _sprint_, setiap tim mengurangi daftar milik modulnya. Impor baru yang melanggar langsung ditolak CI.
 4. Tabel dipindahkan ke skema per modul. Ada 57 kueri yang melakukan _join_ lintas modul. Sebagian diganti panggilan ke `api.py`, sebagian diganti salinan data lokal yang diperbarui lewat _event_. Laporan keuangan yang butuh _join_ besar dipindah ke replika analitik (#bab(12)).
@@ -444,10 +446,10 @@ Ada juga harga yang dibayar. Halaman detail pesanan yang dulu memakai satu _join
 
 Martin Fowler menyarankan untuk memulai dengan _monolith_, karena batas yang tepat jarang terlihat di awal.#footnote[Martin Fowler, "MonolithFirst", martinfowler.com, 2015.] Memindahkan batas di dalam satu aplikasi cukup dengan memindahkan kode. Memindahkan batas antar-_service_ berarti mengubah API, memindahkan data, dan mengatur rilis beberapa tim sekaligus.
 
-Saya menyarankan modular monolith sebagai bentuk awal untuk organisasi dengan kurang dari lima atau enam tim produk. Alasannya tiga. Panggilan antarmodul berupa panggilan fungsi yang selesai dalam mikrodetik dan tidak pernah gagal karena jaringan. Satu _pipeline_ rilis dan satu sistem untuk dipantau masih bisa diurus tanpa tim platform khusus. Batas konteks juga masih bisa digeser dengan murah saat pemahaman tentang domain berubah.
+Saya menyarankan _modular monolith_ sebagai bentuk awal untuk organisasi dengan kurang dari lima atau enam tim produk. Alasannya tiga. Panggilan antarmodul hanyalah panggilan fungsi: ongkosnya mikrodetik, dan panggilan itu tidak pernah gagal karena jaringan. Satu _pipeline_ rilis dan satu sistem untuk dipantau masih bisa diurus tanpa tim platform khusus. Batas konteks juga masih bisa digeser dengan murah saat pemahaman tentang domain berubah.
 
 #tradeoff(judul: [Yang Anda dapat dan yang Anda bayar])[
-  Modular monolith memberi batas yang jelas, panggilan yang murah, satu _deployment_, dan pilihan memakai transaksi basis data jika benar-benar perlu. Harganya: semua modul dirilis bersama, berbagi satu proses, dan diskalakan bersama. Kebocoran memori di modul Promo bisa menjatuhkan checkout. Lonjakan pencarian di Katalog memakan CPU yang sama dengan Pembayaran.
+  _Modular monolith_ memberi batas yang jelas, panggilan yang murah, satu _deployment_, dan pilihan memakai transaksi basis data jika benar-benar perlu. Harganya: semua modul dirilis bersama, berbagi satu proses, dan diskalakan bersama. Kebocoran memori di modul Promo bisa menjatuhkan checkout. Lonjakan pencarian di Katalog memakan CPU yang sama dengan Pembayaran.
 ]
 
 Harga itulah yang menjadi tanda kapan sebuah modul layak dipisah. Lumbung memakai empat tanda: modul butuh skala yang sangat berbeda, modul butuh isolasi keamanan, modul terhambat jadwal rilis bersama, atau kegagalannya tidak boleh menjatuhkan alur utama. Pada 2024, empat modul memenuhi tanda-tanda itu. Karena batas modulnya sudah bersih, memisahkan mereka menjadi _service_ jauh lebih mudah daripada melompat langsung dari _monolith_ yang kusut. #bab(7) menceritakan prosesnya.
@@ -455,9 +457,9 @@ Harga itulah yang menjadi tanda kapan sebuah modul layak dipisah. Lumbung memaka
 #ai-corner(judul: [LLM sebagai konteks hulu yang tidak bisa diajak berunding])[
   Di _context map_, model bahasa besar (LLM) paling tepat dilihat sebagai sistem luar di hulu. Model punya "bahasanya" sendiri dan tidak akan menyesuaikan diri dengan model domain Anda. Jadi pola yang cocok adalah _anticorruption layer_. Keluaran model tidak pernah langsung mengubah state domain. Keluaran itu divalidasi, diterjemahkan menjadi perintah domain, lalu dijalankan lewat API publik modul yang bersangkutan.
 
-  Di Lumbung, Asisten Stok adalah _agent_ yang membantu pemasok mengelola stok. Ia bisa mengusulkan "ubah stok beras pandan menjadi 120 karung". Usulan itu menjadi panggilan `pemasok.api.ubah_stok()`, yang memuat aggregate `Penawaran` dan menjalankan invariannya. Stok tidak boleh negatif dan tidak boleh melebihi kapasitas gudang yang terdaftar. Jika model salah membaca angka, aggregate yang menolak. Invarian aggregate menjadi pertahanan terakhir terhadap panggilan _tool_ yang keliru. #bab(20) dan #bab(22) membahas lapisan pertahanan lainnya.
+  Di Lumbung, Asisten Stok membantu pemasok mengelola stok. Ia adalah _agent_: LLM yang boleh memilih sendiri _tool_, yaitu fungsi aplikasi, yang akan dipanggil. Asisten Stok bisa mengusulkan "ubah stok beras pandan menjadi 120 karung". Usulan itu menjadi panggilan `pemasok.api.ubah_stok()`, yang memuat _aggregate_ `Penawaran` dan menjalankan invariannya. Stok tidak boleh negatif dan tidak boleh melebihi kapasitas gudang yang terdaftar. Jika model salah membaca angka, _aggregate_ yang menolak. Invarian _aggregate_ menjadi pertahanan terakhir terhadap panggilan _tool_ yang keliru. #bab(20) dan #bab(22) membahas lapisan pertahanan lainnya.
 
-  Bahasa bersama juga berguna di _prompt_. Tanya Lumbung menyertakan daftar istilah domain di instruksi sistemnya, sehingga model menyebut "slot kirim" seperti yang tertulis di aplikasi, bukan "jadwal pengantaran". Daftar yang sama membantu model memetakan istilah pelanggan, misalnya _refund_ menjadi "pengembalian dana".
+  Bahasa bersama juga berguna di _prompt_. Tanya Lumbung, asisten AI untuk pembeli, menyertakan daftar istilah domain di instruksi sistemnya, sehingga model menyebut "slot kirim" seperti yang tertulis di aplikasi, bukan "jadwal pengantaran". Daftar yang sama membantu model memetakan istilah pelanggan, misalnya _refund_ menjadi "pengembalian dana".
 ]
 
 #daftar-periksa(
@@ -465,7 +467,7 @@ Harga itulah yang menjadi tanda kapan sebuah modul layak dipisah. Lumbung memaka
   [Untuk setiap kata penting seperti "produk", apakah artinya sudah jelas di setiap konteks?],
   [Apakah subdomain inti sudah ditentukan, dan apakah tim terbaik bekerja di sana?],
   [Apakah hubungan antarkonteks sudah digambar, lengkap dengan hulu, hilir, dan polanya?],
-  [Apakah setiap aggregate menjaga invariannya sendiri, dan apakah satu transaksi hanya mengubah satu aggregate?],
+  [Apakah setiap _aggregate_ menjaga invariannya sendiri, dan apakah satu transaksi hanya mengubah satu _aggregate_?],
   [Apakah modul lain hanya mengakses modul ini lewat API publiknya, dan apakah aturan itu diperiksa mesin?],
   [Apakah setiap modul punya skema dan pengguna basis data sendiri?],
   [Apa yang terjadi pada _event_ dalam proses jika proses mati tepat setelah _commit_?],

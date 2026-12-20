@@ -32,7 +32,7 @@ Lewis dan Fowler juga mencatat sembilan ciri yang sering muncul bersama gaya ini
 
 Dari kesembilan ciri itu, yang paling menentukan adalah kemampuan dirilis sendiri (_independent deployability_). Sam Newman menjadikannya inti definisi: _microservices_ adalah _service_ yang bisa dirilis secara mandiri dan dimodelkan di sekitar satu domain bisnis.#footnote[Sam Newman, _Building Microservices_, edisi ke-2, O'Reilly, 2021.] Jika mengubah satu _service_ berarti ikut merilis tiga _service_ lain, Anda belum mendapat manfaat utamanya. Biayanya sudah Anda bayar.
 
-Kata "micro" sering menyesatkan. Ukuran _service_ tidak diukur dari jumlah baris kode. Di Lumbung, Pengiriman berisi sekitar 40.000 baris kode, sedangkan Notifikasi hanya 3.000 baris. Keduanya berukuran tepat, karena masing-masing dimiliki satu tim dan bisa dirilis sendiri. Ukuran yang lebih berguna dibahas di subbab berikutnya. @tbl-07-gaya membandingkan tiga bentuk yang sudah dilalui Lumbung.
+Kata "micro" sering menyesatkan. Ukuran _service_ tidak diukur dari jumlah baris kode. Di Lumbung, Pengiriman berisi sekitar 40.000 baris kode, sedangkan Notifikasi hanya 3.000 baris. Keduanya berukuran tepat, karena masing-masing dimiliki satu tim dan bisa dirilis sendiri. Ukuran yang lebih berguna dibahas nanti di bab ini. @tbl-07-gaya membandingkan tiga bentuk yang sudah dilalui Lumbung.
 
 #figure(
   table(
@@ -61,14 +61,14 @@ Fowler menulis bahwa ada tiga kemampuan yang harus dimiliki sebelum memakai _mic
 
 Lumbung baru memenuhi ketiganya pada awal 2024. Tim platform yang dipimpin Bagas memindahkan aplikasi ke Kubernetes, memasang _pipeline_ otomatis, dan membuat dasbor untuk alur checkout. Tanpa itu, memecah aplikasi hanya akan memperbanyak pekerjaan manual.
 
-Biaya setelah pemecahan juga nyata. #bab(1) sudah menyebut beberapa di antaranya, dan daftar lengkapnya lebih panjang.
+Biaya setelah pemecahan juga nyata.
 
 - Panggilan antarbagian melewati jaringan. Panggilan itu bisa lambat, gagal, atau terkirim dua kali (#bab(10)).
 - Transaksi basis data tidak bisa lagi mencakup dua _service_. Laporan yang dulu cukup satu kueri kini butuh data dari beberapa tempat.
 - Tes yang melibatkan beberapa _service_ lambat dan rapuh.
 - Pengembangan lokal butuh beberapa proses dan basis data yang menyala bersamaan.
 - Mencari penyebab masalah butuh log terpusat dan _tracing_ (#bab(15)).
-- Setiap _service_ butuh _pipeline_, dasbor, alert, dan jadwal _on-call_.
+- Setiap _service_ butuh _pipeline_, dasbor, _alert_, dan jadwal _on-call_.
 
 Fowler menyebut biaya tambahan ini _microservice premium_.#footnote[Martin Fowler, "MicroservicePremium", martinfowler.com, 2015.] Menurutnya, premi itu baru sepadan jika kompleksitas sistem sudah tinggi. Untuk sistem yang lebih sederhana, _monolith_ yang tertata lebih produktif. @gbr-07-produktivitas menggambarkan gagasan yang sama, dengan jumlah engineer sebagai sumbu mendatar.
 
@@ -86,12 +86,12 @@ Fowler menyebut biaya tambahan ini _microservice premium_.#footnote[Martin Fowle
   label: <gbr-07-produktivitas>,
 )
 
-Garis-garis di grafik itu ilustrasi, bukan hasil pengukuran. Yang penting adalah bentuknya. _Microservices_ mulai dengan produktivitas lebih rendah, karena sebagian tenaga habis untuk platform dan koordinasi lewat jaringan. Keuntungannya baru muncul saat jumlah tim cukup besar, sehingga biaya saling menunggu lebih mahal daripada biaya jaringan. _Modular monolith_ menggeser titik temu itu lebih jauh ke kanan.
+Yang penting dari grafik itu adalah bentuknya. _Microservices_ mulai dengan produktivitas lebih rendah, karena sebagian tenaga habis untuk platform dan koordinasi lewat jaringan. Keuntungannya baru muncul saat jumlah tim cukup besar, sehingga biaya saling menunggu lebih mahal daripada biaya jaringan. _Modular monolith_ menggeser titik temu itu lebih jauh ke kanan.
 
-Lumbung memecah aplikasinya pada 2024, saat jumlah engineer sudah melewati 30 orang dalam lima tim produk. Keputusan yang sama pada 2021 akan menjadi beban, seperti dibahas di #bab(1).
+Lumbung memutuskan memecah aplikasinya pada akhir 2023, saat jumlah engineer sudah melewati 30 orang dalam lima tim produk. Menurut grafik itu, angka ini masih di wilayah _modular monolith_, sehingga Lumbung hanya memisahkan modul yang punya alasan khusus. Keputusan yang sama pada 2021 akan menjadi beban, seperti dibahas di #bab(1).
 
 #tradeoff(judul: [Kapan menunda pemisahan])[
-  Jika ketiga prasyarat di awal subbab ini belum ada, tunda pemisahan. Pakai waktunya untuk membangun _pipeline_, pemantauan, dan _tracing_ di atas _modular monolith_. Hasilnya berguna apa pun keputusan Anda nanti. Sebaliknya, _service_ yang dipisah tanpa platform akan menambah beban setiap tim dan memperlambat semuanya, persis kebalikan dari tujuan pemisahan.
+  Jika ketiga prasyarat di awal subbab ini belum ada, tunda pemisahan. Pakai waktunya untuk membangun _pipeline_, pemantauan, dan _tracing_ di atas _modular monolith_. Hasilnya berguna apa pun keputusan Anda nanti. Sebaliknya, _service_ yang dipisah tanpa platform memperlambat setiap tim, persis kebalikan dari tujuan pemisahan.
 ]
 
 == Memecah menurut kemampuan bisnis
@@ -120,13 +120,13 @@ Lumbung memakai empat tanda dari #bab(6) untuk memilih modul yang dipisah pada 2
 
 Lumbung juga memeriksa riwayat Git sebelum memutuskan. Modul yang sering berubah bersama sebaiknya tidak dipisah, karena setiap perubahan akan menjadi rilis dua _service_. Pada paruh kedua 2023, 38% _pull request_ yang mengubah Pesanan juga mengubah Promo. Untuk Pembayaran, angkanya hanya 4%. Angka pertama menjelaskan mengapa Promo tetap bersama Pesanan. Angka kedua memberi keyakinan bahwa Pembayaran bisa berdiri sendiri.
 
-Modul lainnya, yaitu Pesanan, Promo, Pemasok, Akun, dan Dukungan Pelanggan, tetap tinggal di _modular monolith_ yang kini disebut aplikasi inti. Karena tugas utamanya checkout, bab-bab lain sering menyebutnya _service_ Pesanan. @gbr-07-topologi menunjukkan hasilnya.
+Modul lainnya, yaitu Pesanan, Promo, Pemasok, Akun, dan Dukungan Pelanggan, tetap tinggal di _modular monolith_ yang kini disebut aplikasi inti. Karena tugas utamanya checkout, bab-bab lain sering menyebutnya _service_ Pesanan. @gbr-07-topologi menunjukkan hasilnya. Permintaan dari luar masuk lewat API _gateway_, lalu lewat BFF (_backend for frontend_) yang menyiapkan data untuk satu jenis klien (#bab(11)).
 
 #gambar(
   arsitektur(
     spacing: (11mm, 6mm),
     aktor((0, 1), [Pembeli dan\ pemasok]),
-    svc((1, 1), [API gateway], ket: [dan BFF]),
+    svc((1, 1), [API _gateway_], ket: [dan BFF]),
     svc((2, 0), [Katalog & Pencarian], ket: [indeks cari, Redis]),
     svc((2, 1), [Aplikasi inti], ket: [Pesanan, Promo, Pemasok,\ Akun, Dukungan]),
     svc((2, 2), [Pembayaran], ket: [PostgreSQL sendiri]),
@@ -149,14 +149,16 @@ Modul lainnya, yaitu Pesanan, Promo, Pemasok, Akun, dan Dukungan Pelanggan, teta
   label: <gbr-07-topologi>,
 )
 
-Jumlah itu terus bertambah. Jika BFF, _worker_, dan konsumen _event_ ikut dihitung, Lumbung menjalankan sekitar 25 _service_ pada akhir 2024 (#bab(16)).
+Gambar itu hanya menunjukkan _service_ utama. Jika BFF, _worker_, dan konsumen _event_ ikut dihitung, Lumbung menjalankan sekitar 25 _service_ pada akhir 2024 (#bab(16)).
 
 #ai-corner(judul: [Di mana batas service untuk fitur AI?])[
-  Saat membangun Tanya Lumbung pada 2025, Lumbung memutuskan menjadikannya _service_ sendiri. Tanda-tanda dari #bab(6) terpenuhi sekaligus. Pola bebannya berbeda, karena satu jawaban _streaming_ menahan koneksi selama 10 sampai 30 detik. Ritme rilisnya juga berbeda, karena _prompt_ dan pengaturan _retrieval_ berubah hampir setiap hari. Kegagalannya harus terisolasi. Saat penyedia model bermasalah, checkout tidak boleh ikut melambat.
+  Tanya Lumbung versi pertama tumbuh sepanjang 2025 di dalam kode Dukungan Pelanggan, bersama _helpdesk_ yang dipakai petugas. Cara ini cepat untuk memulai. Harganya, setiap perubahan _prompt_ atau pengaturan pengambilan dokumen (_retrieval_) ikut merilis ulang _helpdesk_. Saat merancang versi kedua pada akhir 2025, tim memutuskan menjadikan Tanya Lumbung _service_ sendiri (#bab(25)).
+
+  Tanda-tanda dari #bab(6) terpenuhi sekaligus. Pola bebannya berbeda, karena satu jawaban yang dialirkan sepotong demi sepotong (_streaming_) menahan koneksi selama 10 sampai 30 detik. Ritme rilisnya juga berbeda, karena _prompt_ dan pengaturan _retrieval_ berubah hampir setiap hari. Kegagalannya harus terisolasi: saat penyedia model bermasalah, _helpdesk_ dan checkout tidak boleh ikut melambat.
 
   Satu bagian lagi dijadikan _service_ bersama milik tim platform, yaitu model _gateway_ (#bab(18)). Semua fitur AI memanggil model lewat _gateway_ itu, bukan langsung ke vendor.
 
-  Ada dua kesalahan yang perlu dihindari. Pertama, memecah satu alur AI menjadi _service_ per langkah, misalnya satu untuk _router_, satu untuk _guardrail_, dan satu untuk pemanggil _tool_. Langkah-langkah itu berubah bersama dan dipanggil di setiap pertanyaan, sehingga pemecahan hanya menambah lompatan jaringan (#bab(25)). Kedua, memanggil penyedia model di _readiness probe_, pemeriksaan berkala yang dibahas di akhir bab ini. Setiap pemeriksaan menghabiskan token. Gangguan di penyedia juga akan mengeluarkan semua pod dari daftar tujuan sekaligus, padahal _service_ masih bisa menjawab dengan rencana cadangan (#bab(13)).
+  Ada dua kesalahan yang perlu dihindari. Pertama, memecah satu alur AI menjadi _service_ per langkah, misalnya satu untuk _router_ yang memilih model, satu untuk _guardrail_ yang menyaring masukan dan keluaran, dan satu untuk pemanggil _tool_. Langkah-langkah itu berubah bersama dan dipanggil di setiap pertanyaan, sehingga pemecahan hanya menambah lompatan jaringan (#bab(25)). Kedua, memanggil penyedia model di _readiness probe_, pemeriksaan berkala yang dibahas di akhir bab ini. Setiap pemeriksaan menghabiskan token. Gangguan di penyedia juga akan mengeluarkan semua pod dari daftar tujuan sekaligus, padahal _service_ masih bisa menjawab dengan rencana cadangan (#bab(13)).
 ]
 
 == Setiap service memiliki datanya
@@ -164,6 +166,8 @@ Jumlah itu terus bertambah. Jika BFF, _worker_, dan konsumen _event_ ikut dihitu
 Ciri yang paling sering dilanggar adalah kepemilikan data. Aturannya: setiap _service_ memiliki datanya sendiri. _Service_ lain hanya boleh mengaksesnya lewat API atau _event_ dari pemiliknya. Pola ini disebut _database per service_.
 
 Pola ini tidak berarti setiap _service_ butuh server basis data sendiri. Yang wajib adalah tidak ada _service_ lain yang bisa membaca atau menulis tabelnya. Di Lumbung, Pembayaran memakai instans PostgreSQL sendiri karena tuntutan audit. Katalog & Pencarian dan Pengiriman memakai basis data terpisah di klaster PostgreSQL bersama, masing-masing dengan pengguna basis data sendiri.
+
+@gbr-07-data menunjukkan cara Pengiriman mendapat alamat kirim. Aplikasi inti menerbitkan _event_ `PesananDibayar` yang membawa alamat dan daftar barang. Pengiriman menyimpan salinan yang ia butuhkan di basis datanya sendiri. Salinan itu bisa tertinggal beberapa detik, dan Pengiriman harus dirancang dengan asumsi itu (#bab(10)).
 
 #gambar(
   arsitektur(
@@ -182,8 +186,6 @@ Pola ini tidak berarti setiap _service_ butuh server basis data sendiri. Yang wa
   [Pengiriman mendapat alamat kirim dari _event_ yang diterbitkan pemilik data, lalu menyimpan salinannya sendiri. Membaca tabel pesanan secara langsung dilarang.],
   label: <gbr-07-data>,
 )
-
-@gbr-07-data menunjukkan cara Pengiriman mendapat alamat kirim. Aplikasi inti menerbitkan _event_ `PesananDibayar` yang membawa alamat dan daftar barang. Pengiriman menyimpan salinan yang ia butuhkan di basis datanya sendiri. Salinan itu bisa tertinggal beberapa detik, dan Pengiriman harus dirancang dengan asumsi itu (#bab(10)).
 
 Godaan terbesarnya adalah basis data bersama. Dua _service_ membaca tabel yang sama karena itu cara tercepat untuk mendapat data. Akibatnya mirip insiden QRIS di #bab(1), hanya lebih sulit ditemukan. Perubahan skema di satu _service_ merusak _service_ lain yang tidak tercatat sebagai pembaca. Kedua _service_ juga tidak bisa lagi dirilis sendiri-sendiri, karena terikat pada skema yang sama.
 
@@ -222,9 +224,9 @@ Lumbung hampir membuatnya. Saat merencanakan 2024, ada usulan memecah modul Pesa
 
 == Cerita Lumbung 2024: memisahkan Pembayaran
 
-Pembayaran dipisah lebih dulu karena audit dan antrean rilis. Persiapannya ternyata sudah dimulai setahun sebelumnya. Sejak insiden QRIS, modul Pembayaran punya `api.py`, skema sendiri, dan pengguna basis data sendiri (#bab(6)). Modul lain tidak tahu apa pun tentang Pembayaran selain fungsi-fungsi di `api.py`.
+Pembayaran dipisah lebih dulu karena audit dan antrean rilis. Persiapannya ternyata sudah dimulai sejak pertengahan 2023. Sejak insiden QRIS, modul Pembayaran punya `api.py`, skema sendiri, dan pengguna basis data sendiri (#bab(6)). Modul lain tidak tahu apa pun tentang Pembayaran selain fungsi-fungsi di `api.py`.
 
-Karena itu pemisahannya bisa memakai Branch by Abstraction (#bab(17)). Fungsi di `pembayaran/api.py` tetap ada di aplikasi inti, tetapi isinya diganti. @kode-07-peralihan menunjukkan isinya selama masa peralihan.
+Karena itu pemisahannya bisa memakai Branch by Abstraction (#bab(17)): implementasi di balik sebuah antarmuka diganti bertahap, sementara pemanggilnya tidak berubah. Fungsi di `pembayaran/api.py` tetap ada di aplikasi inti, tetapi isinya diganti. @kode-07-peralihan menunjukkan isinya selama masa peralihan. Pilihan implementasinya diatur _feature flag_, yaitu saklar konfigurasi yang bisa dinyalakan untuk sebagian pengguna tanpa rilis ulang.
 
 #figure(
   ```python
@@ -250,19 +252,19 @@ Pekerjaannya berjalan sekitar tiga bulan, dari Januari sampai April 2024.
 1. Kode modul Pembayaran disalin menjadi _service_ FastAPI baru. API HTTP-nya mengikuti fungsi-fungsi di `api.py`.
 2. _Service_ baru memakai skema `pembayaran` yang sama di basis data lama, lewat pengguna basis data milik Pembayaran. Karena itu kedua implementasi bisa berjalan bersamaan tanpa data yang terbelah.
 3. _Flag_ `pembayaran-service` dinyalakan bertahap: 1%, 10%, 50%, lalu 100% dalam tiga minggu. Setiap kenaikan menunggu minimal tiga hari tanpa masalah (#bab(16)).
-4. Webhook dari penyedia pembayaran dipindah ke _service_ baru. Pembayaran menerbitkan `PembayaranDiterima` ke Kafka, dan aplikasi inti mendengarkannya untuk menandai pesanan lunas.
+4. _Webhook_ dari penyedia pembayaran dipindah ke _service_ baru. Pembayaran menerbitkan `PembayaranDiterima` ke Kafka, dan aplikasi inti mendengarkannya untuk menandai pesanan lunas.
 5. Data dipindah ke instans PostgreSQL baru dengan replikasi logis. Saat pemindahan akhir, penulisan dihentikan sekitar empat menit pada pukul 02.00.
 6. Implementasi lokal dihapus dari aplikasi inti dua minggu kemudian.
 
-Langkah kedua adalah buah dari kerja di #bab(6). Tanpa skema dan pengguna basis data yang sudah terpisah, data harus dipindah lebih dulu. Selama masa peralihan, dua implementasi akan menulis ke dua basis data yang berbeda.
+Langkah kedua adalah buah dari kerja di #bab(6). Tanpa skema dan pengguna basis data yang sudah terpisah, data harus dipindah lebih dulu, dan selama masa peralihan dua implementasi akan menulis ke dua basis data yang berbeda.
 
 Enam bulan kemudian, waktu dari _merge_ sampai produksi untuk tim Pembayaran turun dari empat hari menjadi enam jam (#bab(1)). Tim merilis rata-rata tiga kali sehari. Cakupan audit menyempit menjadi satu _service_ dan satu basis data.
 
-Bagian yang sulit juga banyak. Pembayaran dan pesanan tidak lagi bisa disimpan dalam satu transaksi, sehingga alur checkout harus dirancang ulang sebagai Saga (#bab(12)). Panggilan yang dulu berupa fungsi biasa kini bisa kena _timeout_. Dua bulan setelah pemisahan, nilai _timeout_ yang keliru membuat 212 pelanggan terdebit dua kali (#bab(10)). Pengembangan lokal juga berubah. Engineer aplikasi inti kini menjalankan Pembayaran palsu, dan tes kontrak menjaga agar versi palsu dan aslinya tidak berbeda (#bab(11)).
+Bagian yang sulit juga banyak. Pembayaran dan pesanan tidak lagi bisa disimpan dalam satu transaksi, sehingga alur checkout harus dirancang ulang sebagai Saga (#bab(12)). Panggilan yang dulu berupa fungsi biasa kini bisa kena _timeout_. Dua bulan setelah pemisahan, nilai _timeout_ yang keliru membuat 212 pelanggan terdebit dua kali (#bab(10)). Pengembangan lokal juga berubah. Engineer aplikasi inti kini menjalankan Pembayaran palsu, dan selama berbulan-bulan tidak ada yang menjamin versi palsu itu sama dengan aslinya. Celah ini baru ditutup oleh tes kontrak (#bab(11)).
 
 == Kerangka sebuah service
 
-Kubernetes mengajukan tiga pertanyaan kepada setiap kontainer. Dari mana konfigurasinya? Apakah proses ini hidup dan siap menerima permintaan? Bagaimana cara berhenti tanpa memutus permintaan yang sedang berjalan? Kerangka _service_ di Lumbung menjawab ketiganya. @kode-07-kerangka menunjukkan jawaban untuk pertanyaan pertama dan ketiga.
+Setiap kontainer yang dijalankan Kubernetes harus menjawab tiga pertanyaan: dari mana konfigurasinya, apakah prosesnya hidup dan siap menerima permintaan, dan bagaimana berhenti tanpa memutus permintaan yang sedang berjalan. Kerangka _service_ di Lumbung menjawab ketiganya. @kode-07-kerangka menunjukkan jawaban untuk pertanyaan pertama dan ketiga.
 
 #figure(
   ```python
@@ -307,7 +309,7 @@ Kubernetes mengajukan tiga pertanyaan kepada setiap kontainer. Dari mana konfigu
   caption: [Konfigurasi dan siklus hidup _service_ Pembayaran. Sumber daya dibuat sekali saat menyala dan ditutup saat berhenti.],
 ) <kode-07-kerangka>
 
-Konfigurasi dibaca dari variabel _environment_ berawalan `LUMBUNG_`, lalu divalidasi saat aplikasi menyala (#bab(16)). Fungsi `lifespan` membuat sumber daya yang dipakai sepanjang umur proses, yaitu _pool_ koneksi basis data dan klien HTTP ke penyedia pembayaran. Kode sebelum `yield` berjalan saat aplikasi menyala. Kode sesudahnya berjalan saat aplikasi berhenti.
+Konfigurasi dibaca dari variabel _environment_ berawalan `LUMBUNG_`, lalu divalidasi saat aplikasi menyala (#bab(16)). Fungsi `lifespan` membuat _pool_ koneksi basis data dan klien HTTP sekali untuk seluruh umur proses. Kode sebelum `yield` berjalan saat aplikasi menyala, dan kode sesudahnya saat aplikasi berhenti.
 
 === Hidup dan siap adalah dua pertanyaan berbeda
 
@@ -361,22 +363,22 @@ Pod dimatikan jauh lebih sering daripada yang dibayangkan: setiap rilis, setiap 
 Urutan berhenti yang rapi di Lumbung seperti ini.
 
 1. Kubernetes menandai pod sebagai berhenti. Pod dikeluarkan dari daftar tujuan Service, dan pada saat yang sama _hook_ `preStop` dijalankan.
-2. _Hook_ `preStop` hanya menunggu lima detik. Kabar bahwa pod sudah dikeluarkan butuh waktu untuk sampai ke semua node dan ke gateway. Selama jeda itu, permintaan baru masih mungkin datang, dan pod tetap melayaninya.
+2. _Hook_ `preStop` hanya menunggu lima detik. Kabar bahwa pod sudah dikeluarkan butuh waktu untuk sampai ke semua node dan ke _gateway_. Selama jeda itu, permintaan baru masih mungkin datang, dan pod tetap melayaninya.
 3. Kubernetes mengirim sinyal SIGTERM. Uvicorn berhenti menerima koneksi baru dan menunggu permintaan yang sedang berjalan selesai. Lama tunggunya dibatasi opsi `--timeout-graceful-shutdown`, dan Lumbung memakai 15 detik.
 4. Kode setelah `yield` di `lifespan` berjalan. Klien HTTP dan _pool_ koneksi ditutup.
 5. Jika proses belum selesai setelah `terminationGracePeriodSeconds`, yang bawaannya 30 detik, Kubernetes mengirim SIGKILL.
 
-Hitungannya harus pas. Jeda `preStop` ditambah batas tunggu Uvicorn harus lebih kecil daripada `terminationGracePeriodSeconds`. Di Lumbung, 5 ditambah 15 detik masih menyisakan ruang dari 30 detik. _Worker_ dan konsumen Kafka punya langkah tambahan. Mereka berhenti mengambil pesan baru, menyelesaikan pesan yang sedang diproses, lalu menyimpan _offset_ (#bab(8)).
+Hitungannya harus pas. Jeda `preStop` ditambah batas tunggu Uvicorn harus lebih kecil daripada `terminationGracePeriodSeconds`. Di Lumbung, 5 ditambah 15 detik masih menyisakan ruang dari 30 detik. _Worker_ dan konsumen Kafka punya langkah tambahan. Mereka berhenti mengambil pesan baru, menyelesaikan pesan yang sedang diproses, lalu menyimpan posisi bacanya (_offset_, #bab(8)).
 
 == Yang harus disediakan platform
 
-_Microservices_ memindahkan sebagian kerumitan dari kode ke platform. Sebelum memisahkan _service_ pertama, Lumbung memastikan tiga hal sudah tersedia.
+_Microservices_ memindahkan sebagian kerumitan dari kode ke platform. Sebelum memisahkan _service_ pertama, Lumbung menyiapkan tiga hal. Dua di antaranya ternyata belum lengkap.
 
-- _Pipeline_ CI/CD per _service_. Setiap _service_ punya tes sendiri dan jalur rilis sendiri, termasuk canary (#bab(16)). Tes kontrak menggantikan sebagian besar tes _end-to-end_ lintas _service_ (#bab(11)).
-- Observabilitas. Log terstruktur dengan ID korelasi, metrik untuk setiap _service_, dan _tracing_ terdistribusi (#bab(15)). Tanpa _tracing_, mencari penyebab checkout yang lambat berarti membuka log dari enam _service_ satu per satu.
+- _Pipeline_ CI/CD per _service_. Setiap _service_ punya tes sendiri dan jalur rilis sendiri, termasuk rilis _canary_ ke sebagian kecil pod lebih dulu (#bab(16)). Tes kontrak, yang menggantikan sebagian besar tes _end-to-end_ lintas _service_, baru menyusul setelah insiden pada Agustus 2024 (#bab(11)).
+- Observabilitas. Log terpusat dan metrik untuk setiap _service_ sudah ada. _Tracing_ terdistribusi belum, dan baru dipasang pada 2025. Harganya dibayar pada Oktober 2024, saat mencari satu API kurir yang lambat butuh 40 menit (#bab(15)).
 - Penemuan _service_ (_service discovery_). _Service_ saling menemukan lewat nama DNS dari objek Service di Kubernetes, misalnya `http://pembayaran.pembayaran.svc`. Alamat IP tidak pernah ditulis di konfigurasi.
 
-Hal keempat datang terlambat, yaitu templat _service_. Sampai akhir 2024, setiap tim menulis Dockerfile, manifest, dan dasbornya sendiri. Hasilnya 25 variasi dari hal yang sama, dan membuat _service_ baru butuh dua minggu. Setelah tim platform membuat templat berisi kerangka seperti @kode-07-kerangka, manifest dengan _probe_ dan `preStop` yang benar, serta dasbor bawaan, waktunya turun menjadi satu jam (#bab(16)). Jika Lumbung bisa mengulang, templat itu akan dibuat bersama _service_ kedua, bukan setelah _service_ kedua puluh lima.
+Hal keempat juga datang terlambat, yaitu templat _service_. Sampai akhir 2024, setiap tim menulis Dockerfile, _manifest_, dan dasbornya sendiri. Hasilnya 25 variasi dari hal yang sama, dan membuat _service_ baru butuh dua minggu. Setelah tim platform membuat templat berisi kerangka seperti @kode-07-kerangka, _manifest_ dengan _probe_ dan `preStop` yang benar, serta dasbor bawaan, waktunya turun menjadi satu jam (#bab(16)). Jika Lumbung bisa mengulang, templat itu akan dibuat bersama _service_ kedua, bukan setelah _service_ kedua puluh lima.
 
 #daftar-periksa(
   [Apakah masalah yang ingin diselesaikan memang berasal dari unit _deployment_ bersama, bukan dari batas modul yang kusut?],

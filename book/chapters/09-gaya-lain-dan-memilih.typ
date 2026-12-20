@@ -21,13 +21,13 @@
 
 = Gaya Lain dan Cara Memilih Gaya <bab-09>
 
-Awal 2024, tim Pemasok Lumbung butuh fitur impor katalog. Pemasok mengunggah berkas CSV berisi ratusan sampai puluhan ribu produk, lalu sistem memasukkannya ke Katalog. Bagas, Rina, dan dua engineer lain membahasnya di rapat review arsitektur.
+Awal 2024, tim Pemasok yang baru dibentuk butuh fitur impor katalog. Pemasok mengunggah berkas CSV berisi ratusan sampai puluhan ribu produk, lalu sistem memasukkannya ke Katalog. Bagas, Rina, dan dua engineer lain membahasnya di rapat tinjauan arsitektur.
 
 Tiga usulan muncul. Satu engineer ingin membuat _service_ baru bernama Impor. Bagas mengusulkan fungsi _serverless_ yang berjalan setiap kali berkas diunggah. Rina ingin modul biasa di dalam aplikasi inti. Masing-masing membawa pengalaman dari tempat kerja sebelumnya. Setelah 90 menit, rapat selesai tanpa keputusan.
 
 Masalahnya bukan kekurangan pilihan. Masalahnya, tim tidak punya cara bersama untuk menilai pilihan. Setiap orang membandingkan gaya yang ia kenal dengan gaya yang tidak ia sukai.
 
-Bab 5 sampai 8 membahas gaya yang paling sering dipakai. Bab ini melengkapinya dengan lima gaya lain: _service-based_, _serverless_, _microkernel_, _pipeline_, dan _space-based_. Setelah itu, bab ini memberi satu cara memilih yang bisa diulang. Setelah membaca bab ini, Anda akan bisa mengenali kapan setiap gaya cocok, menyebut biaya utamanya, dan memilih gaya berdasarkan karakteristik, ukuran tim, dan kematangan operasional.
+Bab 5 sampai 8 membahas gaya yang paling sering dipakai. Bab ini melengkapinya dengan lima gaya lain: _service-based_, _serverless_, _microkernel_, _pipeline_, dan _space-based_, lalu memberi satu cara memilih yang bisa diulang. Setelah membaca bab ini, Anda akan bisa mengenali kapan setiap gaya cocok, menyebut biaya utamanya, dan memilih gaya berdasarkan karakteristik, ukuran tim, dan kematangan operasional.
 
 == Service-based architecture sebagai jalan tengah
 
@@ -40,9 +40,9 @@ Ciri-cirinya:
 - Basis data sering dipakai bersama, dengan skema terpisah per _service_. Transaksi biasa masih bisa dipakai di dalam satu domain.
 - Panggilan antar-_service_ lebih jarang, karena satu alur bisnis biasanya selesai di dalam satu _service_.
 
-Jika dilihat dari ukuran _service_-nya, topologi Lumbung pada 2024 lebih dekat ke gaya ini. Ada satu aplikasi inti berisi Pesanan, Akun, Promo, Pemasok, dan Dukungan Pelanggan. Di sampingnya ada empat _service_ besar: Pembayaran, Katalog & Pencarian, Pengiriman, dan Notifikasi. Bedanya dengan bentuk murni, Pembayaran punya basis data sendiri karena alasan keamanan.
+Jika dilihat dari ukuran _service_-nya, topologi Lumbung pada 2024 lebih dekat ke gaya ini. Ada satu aplikasi inti berisi Pesanan, Akun, Promo, Pemasok, dan Dukungan Pelanggan. Di sampingnya ada empat _service_ besar: Pembayaran, Katalog & Pencarian, Pengiriman, dan Notifikasi. Bedanya dengan bentuk murni, Pembayaran punya basis data sendiri karena tuntutan audit keamanan (#bab(7)).
 
-Gaya ini cocok untuk organisasi berukuran 15 sampai 60 engineer dengan domain yang batasnya sudah cukup jelas. Risiko utamanya adalah basis data bersama. Tanpa disiplin, _service_ mulai membaca tabel milik _service_ lain, dan kita kembali ke masalah di #bab(1). Lumbung mencegahnya dengan memberi setiap _service_ pengguna basis data sendiri yang hanya bisa mengakses skemanya.
+Gaya ini cocok untuk organisasi berukuran 15 sampai 60 engineer dengan domain yang batasnya sudah cukup jelas. Risiko utamanya adalah basis data bersama. Tanpa disiplin, _service_ mulai membaca tabel milik _service_ lain, dan kita kembali ke masalah seperti insiden QRIS di #bab(1). Lumbung mencegahnya dengan memberi setiap _service_ pengguna basis data sendiri yang hanya bisa mengakses skemanya.
 
 _Service-based_ juga berguna sebagai titik antara. Lumbung tidak memecah Katalog & Pencarian menjadi enam _service_ kecil sejak awal. Mereka memulai dengan satu _service_ besar, lalu mengamati bagian mana yang benar-benar butuh rilis atau skala sendiri. Jika suatu saat bagian pencarian bebannya naik 20 kali lipat saat Panen Raya sementara bagian lain hampir tidak berubah, barulah bagian itu layak dipisah. Memecah berdasarkan data seperti ini lebih murah daripada memecah berdasarkan tebakan.
 
@@ -74,14 +74,14 @@ Titik impas pada grafik ini sekitar 33 juta permintaan per bulan, atau rata-rata
 
 === Cold start dan batas waktu
 
-_Cold start_ adalah jeda saat platform menyiapkan salinan fungsi yang baru. Platform harus mengunduh kode, menyalakan runtime Python, mengimpor pustaka, dan membuka koneksi. Untuk fungsi kecil, jedanya ratusan milidetik. Untuk fungsi yang mengimpor pustaka besar seperti pandas, jedanya bisa beberapa detik. Sebagian platform menawarkan salinan yang selalu hangat, tetapi Anda kembali membayar untuk kapasitas yang menganggur.
+_Cold start_ adalah jeda saat platform menyiapkan salinan fungsi yang baru. Platform harus mengunduh kode, menyalakan _runtime_ Python, mengimpor pustaka, dan membuka koneksi. Untuk fungsi kecil, jedanya ratusan milidetik. Untuk fungsi yang mengimpor pustaka besar seperti pandas, jedanya bisa beberapa detik. Sebagian platform menawarkan salinan yang selalu hangat, tetapi Anda kembali membayar untuk kapasitas yang menganggur.
 
 Batas berikutnya adalah waktu eksekusi. AWS Lambda, misalnya, menghentikan fungsi yang berjalan lebih dari 15 menit. Pekerjaan panjang harus dipecah menjadi potongan kecil.
 
 Ada satu jebakan yang sering terlewat: koneksi basis data. Saat beban naik, platform bisa menyalakan 500 salinan fungsi. Jika setiap salinan membuka satu koneksi ke PostgreSQL, basis data yang batas bawaannya 100 koneksi akan menolak sebagian besar permintaan. Anda butuh _connection pooler_ di depan basis data, atau basis data yang memang dirancang untuk koneksi singkat.
 
 #tradeoff(judul: [Yang tidak hilang saat memakai serverless])[
-  _Serverless_ menghapus pekerjaan mengurus server, tetapi tidak menghapus pekerjaan operasional. Anda tetap harus mengatur batas jumlah salinan yang berjalan bersamaan, _timeout_, ukuran memori, dan perilaku coba ulang otomatis. Menjalankan fungsi di laptop untuk dites lebih sulit, karena pemicunya milik platform. Kode yang memakai format _event_ khas satu penyedia juga sulit dipindahkan. Lumbung membatasi dampaknya dengan menaruh logika bisnis di fungsi Python biasa, lalu membungkusnya dengan lapisan tipis yang membaca _event_ dari platform, mirip adapter di #bab(5).
+  _Serverless_ menghapus pekerjaan mengurus server, tetapi tidak menghapus pekerjaan operasional. Anda tetap harus mengatur batas jumlah salinan yang berjalan bersamaan, _timeout_, ukuran memori, dan perilaku coba ulang otomatis. Menjalankan fungsi di laptop untuk dites lebih sulit, karena pemicunya milik platform. Kode yang memakai format _event_ khas satu penyedia juga sulit dipindahkan. Lumbung membatasi dampaknya dengan menaruh logika bisnis di fungsi Python biasa, lalu membungkusnya dengan lapisan tipis yang membaca _event_ dari platform, mirip _adapter_ di #bab(5).
 ]
 
 Di Lumbung, fungsi _serverless_ dipakai untuk mengolah foto produk. Pemasok mengunggah sekitar 25.000 foto per hari, 70% di antaranya antara pukul 05.00 dan 09.00. Setiap foto diubah menjadi empat ukuran. Beban seperti ini sangat tidak rata, tidak ditunggu pengguna secara langsung, dan setiap tugas selesai dalam beberapa detik. API checkout tetap berjalan di kontainer. Bebannya stabil sepanjang hari, dan targetnya p95 di bawah 800 ms tidak memberi ruang untuk _cold start_.
@@ -98,7 +98,7 @@ Di Lumbung, fungsi _serverless_ dipakai untuk mengolah foto produk. Pemasok meng
 
 Pada 2023, perhitungan promo Lumbung ada di satu fungsi `hitung_diskon()` dengan lebih dari 40 cabang `if`. Setiap jenis promo baru, seperti gratis ongkir, beli dua gratis satu, atau _cashback_ dompet digital, menambah cabang baru. Setiap perubahan berisiko merusak checkout, sehingga tim Promo hanya berani merilis seminggu sekali.
 
-_Microkernel_, atau arsitektur _plugin_, memisahkan sistem menjadi inti kecil yang stabil dan _plugin_ yang menambah kemampuan. Inti dan _plugin_ berhubungan lewat kontrak yang jelas. Contoh yang Anda kenal adalah peramban dengan ekstensinya, VS Code, dan pytest dengan _plugin_-nya.
+_Microkernel_, atau arsitektur _plugin_, memisahkan sistem menjadi inti kecil yang stabil dan _plugin_ yang menambah kemampuan. Inti dan _plugin_ berhubungan lewat kontrak yang jelas. Contoh yang Anda kenal adalah _browser_ dengan ekstensinya, VS Code, dan pytest dengan _plugin_-nya.
 
 @gbr-09-mikrokernel menunjukkan Mesin Promo Lumbung setelah diubah menjadi _microkernel_.
 
@@ -204,7 +204,7 @@ Inti juga harus menjaga waktu. Satu _plugin_ yang memanggil layanan luar dan men
 
 === Plugin untuk jenis, data untuk isi
 
-Analogi peramban dan ekstensinya berhenti di satu titik. Memasang _plugin_ baru di Lumbung tetap butuh rilis aplikasi. Padahal tim pemasaran membuat promo baru hampir setiap hari, misalnya "diskon 15% untuk sayur di Bandung sampai Minggu".
+Analogi _browser_ dan ekstensinya berhenti di satu titik. Memasang _plugin_ baru di Lumbung tetap butuh rilis aplikasi. Padahal tim pemasaran membuat promo baru hampir setiap hari, misalnya "diskon 15% untuk sayur di Bandung sampai Minggu".
 
 Lumbung memisahkan dua hal. Jenis promo, seperti "diskon persentase per kategori dan kota", adalah _plugin_ dan berubah beberapa kali setahun. Isi promo, seperti angka 15%, kategori sayur, kota Bandung, dan tanggal berakhir, adalah data di tabel konfigurasi yang bisa diubah lewat halaman admin. Sejak pemisahan ini, tim Promo merilis kode dua kali sebulan, sedangkan tim pemasaran membuat puluhan promo per minggu tanpa menunggu siapa pun.
 
@@ -301,17 +301,17 @@ _Pipeline_ punya batas yang jelas. Gaya ini cocok untuk data yang mengalir satu 
 
 == Space-based architecture
 
-Gaya terakhir lahir dari satu masalah: basis data yang menjadi leher botol saat lalu lintas melonjak tajam. Contohnya promo kilat "beras Rp1" di Panen Raya: 5.000 karung, dibuka pukul 12.00, diperebutkan puluhan ribu pengguna dalam beberapa detik. Semua transaksi ingin mengubah baris stok yang sama. Basis data mengunci baris itu untuk setiap transaksi, sehingga transaksi mengantre satu per satu.
+Gaya terakhir lahir dari satu masalah: basis data yang menjadi leher botol saat lalu lintas melonjak tajam. Contohnya promo kilat "beras Rp1" di Panen Raya: 5.000 karung, dibuka pukul 20.00, diperebutkan puluhan ribu pengguna dalam beberapa detik. Semua transaksi ingin mengubah baris stok yang sama. Basis data mengunci baris itu untuk setiap transaksi, sehingga transaksi mengantre satu per satu.
 
 _Space-based architecture_ menghapus basis data dari jalur permintaan. Data disimpan di memori unit-unit pemroses yang saling mereplikasi. Penulisan ke basis data dilakukan belakangan secara asinkron oleh komponen yang disebut _data pump_. Karena tidak ada basis data di jalur permintaan, kapasitas bisa ditambah hampir lurus dengan menambah unit pemroses.
 
-Biayanya tinggi. Dua unit bisa menjual karung terakhir yang sama sebelum replikasi selesai. Data di memori bisa hilang jika unit mati sebelum _data pump_ menulisnya. Sistem seperti ini juga mahal dan sulit dites, karena perilakunya bergantung pada waktu replikasi.
+Biayanya tinggi. Dua unit bisa menjual karung terakhir yang sama sebelum replikasi selesai. Data di memori bisa hilang jika unit mati sebelum _data pump_ menulisnya. Sistem seperti ini juga sulit dites, karena perilakunya bergantung pada waktu replikasi.
 
 Lumbung tidak memakai gaya ini secara penuh. Mereka meminjam satu potongan idenya. Stok untuk promo kilat dipindahkan ke Redis dan dikurangi dengan perintah atomik `DECRBY`. Jika hasilnya negatif, stok dikembalikan dan pembeli mendapat pesan "habis". Pesanan yang berhasil ditulis ke antrean, lalu diproses ke PostgreSQL dalam beberapa detik. Untuk 5.000 karung, potongan ide ini sudah cukup.
 
 == Cara memilih gaya
 
-Tidak ada gaya terbaik. Yang ada adalah gaya yang cocok dengan masalah, tim, dan kemampuan operasional Anda saat ini. Saya memakai tiga pertanyaan, berurutan.
+Gaya yang tepat bergantung pada masalah, tim, dan kemampuan operasional Anda saat ini. Untuk memilihnya, saya memakai tiga pertanyaan secara berurutan.
 
 Pertama, karakteristik apa yang paling penting? Pilih tiga, seperti dibahas di #bab(2). Untuk checkout Lumbung, tiga itu adalah ketersediaan, latensi, dan kemudahan dirilis. Untuk impor katalog, tiga itu adalah keandalan pemrosesan, kemudahan diuji, dan biaya.
 
@@ -339,7 +339,7 @@ Ketiga, seberapa matang kemampuan operasional Anda? Gaya terdistribusi butuh CI/
   caption: [Penilaian gaya arsitektur terhadap enam karakteristik, skala satu sampai lima bintang. Penilaian penulis, bukan ukuran mutlak.],
 ) <tbl-09-penilaian>
 
-Cara memakai tabel ini: tandai tiga kolom yang sesuai dengan karakteristik utama Anda, lalu abaikan kolom lain. Untuk impor katalog, kolom "Sederhana" dan "Murah" paling penting. _Pipeline_ dan _modular monolith_ unggul di sana. _Microservices_ tidak.
+Cara memakai tabel ini: tandai kolom yang sesuai dengan tiga karakteristik utama Anda, lalu abaikan kolom lain. Karakteristik yang tidak punya kolom sendiri perlu dipetakan dulu. Untuk impor katalog, kemudahan diuji paling dekat dengan kolom "Sederhana", dan biaya ada di kolom "Murah".
 
 @gbr-09-pohon menjawab pertanyaan kedua dan ketiga. Pohon ini memilih gaya utama sistem. Pohon ini tidak menggantikan diskusi, tetapi membuat diskusi dimulai dari pertanyaan yang sama.
 
@@ -364,7 +364,9 @@ Cara memakai tabel ini: tandai tiga kolom yang sesuai dengan karakteristik utama
   label: <gbr-09-pohon>,
 )
 
-Mari terapkan ketiga pertanyaan itu pada impor katalog. Karakteristik utamanya adalah keandalan pemrosesan, kemudahan diuji, dan biaya. Di @tbl-09-penilaian, _pipeline_ dan _modular monolith_ unggul untuk kesederhanaan dan biaya. Keandalan pemrosesan lebih ditentukan oleh _upsert_ dan pemecahan per kelompok daripada oleh gaya. Tim Pemasok berisi lima engineer. _Service_ baru berarti satu sistem lagi yang harus dijaga lima orang yang juga harus merilis fitur. Kemampuan operasional Lumbung sudah matang, tetapi kematangan itu milik tim platform, bukan tim Pemasok. Ketiga jawaban mengarah ke tempat yang sama: _pipeline_ di dalam aplikasi inti. Usulan _serverless_ tetap dipakai, tetapi hanya untuk bagian yang sifatnya cocok, yaitu foto produk.
+Mari terapkan ketiga pertanyaan itu pada impor katalog. Karakteristik utamanya adalah keandalan pemrosesan, kemudahan diuji, dan biaya. Di kolom "Sederhana" dan "Murah" pada @tbl-09-penilaian, _pipeline_ dan _modular monolith_ unggul, sedangkan _microservices_ paling lemah. Keandalan pemrosesan lebih ditentukan oleh _upsert_ dan pemecahan per kelompok daripada oleh gaya.
+
+Tim Pemasok berisi lima engineer. _Service_ baru berarti satu sistem lagi yang harus dijaga lima orang yang juga harus merilis fitur. Platform Lumbung sudah cukup untuk merilis _service_ baru, tetapi kemampuan mengoperasikannya ada di tim platform, bukan di tim Pemasok. Ketiga jawaban mengarah ke tempat yang sama: _pipeline_ di dalam aplikasi inti. Usulan _serverless_ tetap dipakai, tetapi hanya untuk bagian yang sifatnya cocok, yaitu foto produk.
 
 === Kesalahan yang sering terjadi
 
@@ -377,11 +379,11 @@ Ada empat kesalahan yang sering saya lihat saat tim memilih gaya.
 
 === Arsitektur campuran
 
-Hampir tidak ada sistem nyata yang memakai satu gaya. Lumbung pada 2026 punya aplikasi inti berbentuk _modular monolith_, beberapa _service_ besar, dan _event_ lewat Kafka di antara keduanya. Mesin Promo memakai _microkernel_. Impor katalog dan ingestion dokumen memakai _pipeline_. Pengolahan foto memakai _serverless_.
+Hampir tidak ada sistem nyata yang memakai satu gaya. Lumbung pada 2026 punya aplikasi inti berbentuk _modular monolith_, beberapa _service_ besar, dan _event_ lewat Kafka di antara keduanya. Mesin Promo memakai _microkernel_. Impor katalog dan _ingestion_ dokumen memakai _pipeline_. Pengolahan foto memakai _serverless_.
 
 Richards dan Ford memakai istilah _architecture quantum_ untuk bagian sistem yang bisa dirilis sendiri dan punya karakteristik sendiri. Setiap _quantum_ boleh memakai gaya yang berbeda. Pengolahan foto butuh elastisitas, sehingga memakai _serverless_. Checkout butuh latensi yang stabil, sehingga tetap di kontainer.
 
-Campuran juga punya harga. Setiap gaya tambahan berarti pengetahuan tambahan, alat tambahan, dan cara gagal tambahan yang harus dipahami orang yang sedang _on-call_. Aturan yang saya pakai: gaya baru harus menyelesaikan masalah nyata yang bisa diukur, dan alasannya harus tercatat. Rapat impor katalog di awal bab akhirnya selesai dengan ADR berikut.
+Campuran juga punya harga. Setiap gaya tambahan menambah alat dan cara gagal yang harus dipahami orang yang sedang _on-call_. Aturan yang saya pakai: gaya baru harus menyelesaikan masalah nyata yang bisa diukur, dan alasannya harus tercatat. Rapat impor katalog di awal bab akhirnya selesai dengan ADR berikut.
 
 #adr(
   nomor: "0024",
@@ -394,7 +396,7 @@ Campuran juga punya harga. Setiap gaya tambahan berarti pengetahuan tambahan, al
 Keputusan gaya juga perlu ditinjau ulang. Tanda bahwa gaya sudah tidak cocok biasanya terlihat di angka, bukan di diagram. Waktu dari _merge_ sampai produksi terus naik. Satu tim sering menunggu rilis tim lain. Satu bagian kecil memaksa seluruh sistem ikut diskalakan. Saat angka seperti ini muncul, kembali ke tiga pertanyaan di awal subbab ini.
 
 #ai-corner(judul: [Pipeline untuk ingestion, hati-hati dengan serverless untuk inferensi])[
-  _Pipeline_ ingestion dokumen untuk RAG (#bab(19)) adalah contoh gaya _pipeline_ yang sangat jelas: ambil, ubah ke teks, potong, buat _embedding_, simpan. Setiap langkah punya leher botol yang berbeda. Mengurai PDF memakan CPU. Membuat _embedding_ dibatasi kuota penyedia, misalnya jumlah token per menit. Menyimpan ke pgvector dibatasi basis data. Saat Lumbung mengganti model _embedding_ dan harus memproses ulang 220.000 potongan, antrean di antara langkah membuat mereka bisa memperlambat langkah _embedding_ saja tanpa menghentikan langkah lain.
+  _Pipeline_ _ingestion_ untuk RAG (#bab(19)) menyiapkan dokumen agar bisa dicari saat model menjawab pertanyaan. Ini contoh gaya _pipeline_ yang sangat jelas: ambil, ubah ke teks, potong, buat _embedding_ (vektor angka yang mewakili makna sepotong teks), simpan. Setiap langkah punya leher botol yang berbeda. Mengurai PDF memakan CPU. Membuat _embedding_ dibatasi kuota penyedia, misalnya jumlah token per menit. Menyimpan ke pgvector dibatasi basis data. Saat Lumbung mengganti model _embedding_ dan harus memproses ulang 220.000 potongan, antrean di antara langkah membuat mereka bisa memperlambat langkah _embedding_ saja tanpa menghentikan langkah lain.
 
   _Serverless_ untuk inferensi perlu dipikirkan lebih hati-hati. Jika fungsi hanya memanggil API LLM milik penyedia, fungsi itu menghabiskan sebagian besar waktunya menunggu jawaban. Jawaban yang butuh 8 detik berarti Anda membayar 8 detik waktu fungsi untuk menunggu. Jika Anda ingin menjalankan model sendiri, masalahnya lebih besar. Banyak platform FaaS tidak menyediakan GPU sama sekali. Platform yang menyediakannya pun harus memuat bobot model berukuran beberapa GB saat _cold start_, yang bisa memakan puluhan detik. Angka itu tidak cocok dengan target token pertama Tanya Lumbung, yaitu 1,5 detik. Karena itu orkestrasi Tanya Lumbung berjalan di kontainer. _Serverless_ hanya dipakai untuk tugas AI berkala yang tidak ditunggu pengguna, misalnya memberi label kategori pada tiket yang sudah ditutup. #bab(24) membahas _serving_ model sendiri.
 ]
