@@ -4,13 +4,13 @@
 
 = Performa dan Biaya <bab-23>
 
-Pada September 2025, tim keuangan mengirim pesan singkat ke Dimas. Sejak Juli, Tanya Lumbung dipasang di halaman bantuan aplikasi seluler, dan volumenya naik ke sekitar 40.000 pertanyaan per hari. Tagihan penyedia LLM untuk bulan Agustus mencapai Rp335 juta. Setelah kejadian bulan Mei di #bab(18), anggaran seluruh fitur AI sudah dinaikkan menjadi Rp150 juta per bulan, tetapi tagihan Agustus tetap lebih dari dua kali lipatnya. Kali ini model _gateway_ sudah mencatat biaya per fitur, sehingga penyebabnya cepat terlihat: Tanya Lumbung menghabiskan hampir 90% tagihan itu.
+Pada September 2025, tim keuangan mengirim pesan singkat ke Dimas. Sejak Juli, Tanya Lumbung dipasang di halaman bantuan aplikasi seluler, dan volumenya naik ke sekitar 40.000 pertanyaan per hari. Tagihan penyedia LLM bulan Agustus untuk semua fitur AI, termasuk ringkasan ulasan, mencapai sekitar Rp370 juta. Setelah kejadian bulan Mei di #bab(18), Lumbung sudah menaikkan anggaran seluruh fitur AI menjadi Rp150 juta per bulan, tetapi tagihan Agustus tetap lebih dari dua kali lipatnya. Kali ini model _gateway_ sudah mencatat biaya per fitur, sehingga penyebabnya cepat terlihat: Tanya Lumbung sendiri menghabiskan sekitar Rp335 juta, atau 90% tagihan itu.
 
-Seminggu kemudian muncul masalah kedua. Saat promo Panen Raya, Sari melihat banyak pelanggan menutup jendela obrolan sebelum jawaban muncul. Dasbor menunjukkan p95 waktu token pertama naik dari 1,4 detik menjadi 2,8 detik. Targetnya 1,5 detik.
+Seminggu kemudian muncul masalah kedua. Saat promo Panen Raya dibuka pukul 20.00, Sari melihat banyak pelanggan menutup jendela obrolan sebelum jawaban muncul. Dasbor menunjukkan p95 waktu token pertama naik dari 1,5 detik, tepat di batas target, menjadi 2,8 detik.
 
-Kedua masalah ini berakar di desain yang sama. Setiap pertanyaan, dari sapaan "halo" sampai keluhan rumit tentang pengembalian dana, dikirim ke model paling besar dengan _prompt_ sekitar 4.500 token. Tidak ada yang disimpan untuk dipakai ulang, dan tidak ada yang dipilah. Desain ini wajar untuk prototipe. Untuk 40.000 pertanyaan per hari, desain ini terlalu mahal dan terlalu lambat.
+Kedua masalah ini berakar di desain yang sama. Tanya Lumbung mengirim setiap pertanyaan, dari sapaan "halo" sampai keluhan rumit tentang pengembalian dana, ke model paling besar dengan _prompt_ sekitar 4.500 token. Tidak ada yang disimpan untuk dipakai ulang, dan tidak ada yang dipilah. Desain ini wajar untuk prototipe. Untuk 40.000 pertanyaan per hari, desain ini terlalu mahal dan terlalu lambat.
 
-Setelah bab ini, Anda akan bisa memecah latensi aplikasi LLM menjadi bagian yang bisa diukur, menghitung biaya per permintaan dan per bulan, memilih teknik _caching_ yang tepat, merancang _router_ model, dan memasang kuota supaya biaya tidak lepas kendali.
+Setelah bab ini, Anda akan bisa memecah latensi aplikasi LLM menjadi bagian yang bisa diukur dan menghitung biaya per permintaan. Anda juga akan bisa memilih teknik _caching_ yang tepat, merancang _router_ model, dan memasang kuota supaya biaya tidak lepas kendali.
 
 == Ke mana perginya waktu
 
@@ -50,13 +50,13 @@ Perhatikan juga apa yang tidak ada di grafik: waktu _decode_. Jawaban rata-rata 
 
 Dengan _streaming_, token dikirim ke layar begitu dihasilkan, misalnya lewat Server-Sent Events (#bab(18)). Pelanggan mulai membaca setelah token pertama, bukan setelah token terakhir. Orang dewasa membaca sekitar empat sampai lima kata per detik. Model menghasilkan jauh lebih cepat dari itu, sehingga pelanggan hampir tidak pernah "menyusul" model. Bagi pelanggan, waktu tunggu yang terasa hanyalah waktu token pertama.
 
-Lumbung menambahkan dua trik kecil. Begitu _retriever_ selesai, antarmuka menampilkan status seperti "Mencari kebijakan pengembalian dana…". Judul dokumen sumber juga ditampilkan sebelum jawaban mulai mengalir. Keduanya tidak mempercepat apa pun, tetapi pelanggan tahu sistem sedang bekerja. Setelah perubahan ini, jumlah jendela obrolan yang ditutup sebelum jawaban muncul turun dari 9% menjadi 4%.
+Lumbung menambahkan dua trik kecil. Begitu _retriever_ selesai, antarmuka menampilkan status seperti "Mencari kebijakan pengembalian dana…". Antarmuka juga menampilkan judul dokumen sumber sebelum jawaban mulai mengalir. Keduanya tidak mempercepat apa pun, tetapi pelanggan tahu sistem sedang bekerja. Setelah perubahan ini, jumlah jendela obrolan yang ditutup sebelum jawaban muncul turun dari 9% menjadi 4%.
 
 _Streaming_ juga punya harga. Pemeriksaan keluaran (#bab(22)) lebih sulit, karena teks sudah tampil sebelum jawaban selesai. Lumbung menahan teks per kalimat, memeriksanya, baru mengirimnya. Cara ini menambah sekitar 150 ms pada token pertama. _Streaming_ juga menyulitkan teknik _cascade_ yang dibahas nanti, karena jawaban pertama harus selesai dulu sebelum bisa dinilai.
 
 == Menghitung biaya satu pertanyaan
 
-Penyedia LLM menagih per token, dan harga token keluaran biasanya beberapa kali lipat harga token masukan. Model _gateway_ Lumbung (#bab(18)) mencatat jumlah token setiap panggilan, sehingga biaya bisa dihitung per panggilan. @tbl-23-harga berisi harga yang dipakai di bab ini. Harga ini ilustratif. Harga sebenarnya berubah setiap beberapa bulan, tetapi perbandingan antarmodelnya cenderung serupa.
+Penyedia LLM menagih per token, dan harga token keluaran biasanya beberapa kali lipat harga token masukan. Model _gateway_ Lumbung (#bab(18)) mencatat jumlah token setiap panggilan, sehingga tim bisa menghitung biaya per panggilan. @tbl-23-harga berisi harga yang dipakai di bab ini, sama dengan harga ilustratif di #bab(18). Harga sebenarnya berubah setiap beberapa bulan, tetapi perbandingan antarmodelnya cenderung serupa.
 
 #figure(
   table(
@@ -89,13 +89,13 @@ Tabel ini membuat prioritas menjadi jelas. Lebih dari 77% biaya datang dari toke
 
 Satu hal lagi: angka per pertanyaan menyembunyikan sebaran. Sebagian pertanyaan memicu dua atau tiga panggilan _tool_, dan setiap putaran mengirim ulang seluruh _prompt_. Pertanyaan seperti itu bisa berbiaya Rp800 atau lebih. Karena itu Lumbung melacak biaya per pertanyaan sebagai histogram, bukan hanya rata-rata, sama seperti latensi.
 
-Ada juga biaya yang tidak muncul di tabel. Permintaan yang gagal di tengah jalan lalu dicoba ulang tetap ditagih untuk token yang sudah diproses. Evaluasi harian dengan LLM sebagai penilai (#bab(21)) memanggil model besar ribuan kali. Lingkungan _staging_ dan eksperimen _prompt_ oleh engineer juga memakai akun yang sama. Di Lumbung, ketiganya menyumbang sekitar 12% tagihan bulan Mei. Sejak itu, setiap lingkungan memakai kunci API sendiri di model _gateway_, sehingga biayanya terpisah di laporan.
+Ada juga biaya yang tidak muncul di tabel. Permintaan yang gagal di tengah jalan lalu dicoba ulang tetap ditagih untuk token yang sudah diproses. Evaluasi harian dengan LLM sebagai penilai (#bab(21)) memanggil `lumbung-penilai` ribuan kali. Lingkungan _staging_ dan eksperimen _prompt_ oleh engineer juga memakai akun yang sama. Di Lumbung, ketiganya pernah menyumbang sekitar 12% tagihan bulanan tanpa terlihat, karena semuanya memakai kunci yang sama dengan produksi. Sejak itu, setiap lingkungan memakai kunci API sendiri di model _gateway_, sehingga biayanya terpisah di laporan.
 
 == Prompt caching
 
 Dari 4.500 token di setiap _prompt_, sekitar 2.000 token selalu sama: instruksi sistem, definisi _tool_, dan beberapa contoh jawaban. Setiap pertanyaan membuat model membaca ulang 2.000 token itu dari awal, dan Lumbung membayarnya setiap kali.
 
-_Prompt caching_ menghapus pemborosan ini di sisi penyedia. Saat memproses _prompt_, model menghasilkan perhitungan antara untuk setiap token. Penyedia bisa menyimpan hasil perhitungan untuk bagian awal _prompt_ selama beberapa menit. Jika permintaan berikutnya diawali token yang persis sama, bagian itu tidak perlu dihitung ulang. _Prefill_ menjadi lebih cepat, dan token dari _cache_ ditagih jauh lebih murah. Pada Anthropic, misalnya, token yang dibaca dari _cache_ ditagih sepersepuluh harga masukan biasa, sedangkan penulisan ke _cache_ sedikit lebih mahal dari harga biasa.#footnote[Anthropic, "Prompt caching", dokumentasi Claude API, diakses Desember 2026. Dokumen ini juga menjelaskan masa berlaku _cache_ lima menit atau satu jam.]
+_Prompt caching_ menghapus pemborosan ini di sisi penyedia. Saat memproses _prompt_, model menghasilkan perhitungan antara untuk setiap token (KV _cache_, #bab(24)). Penyedia bisa menyimpan hasil perhitungan untuk bagian awal _prompt_ selama beberapa menit. Jika permintaan berikutnya diawali token yang persis sama, bagian itu tidak perlu dihitung ulang. _Prefill_ menjadi lebih cepat, dan token dari _cache_ ditagih jauh lebih murah. Pada Anthropic, misalnya, token yang dibaca dari _cache_ ditagih sepersepuluh harga masukan biasa, sedangkan penulisan ke _cache_ ditagih 1,25 kali harga biasa.#footnote[Anthropic, "Prompt caching", dokumentasi Claude API, diakses Desember 2026. Tarif 1,25 kali berlaku untuk masa simpan lima menit; untuk masa simpan satu jam, penulisan ditagih dua kali harga biasa.]
 
 Syarat utamanya ketat: awalan harus identik sampai ke tiap karakter. Satu spasi yang berbeda di awal _prompt_ membuat seluruh _cache_ tidak terpakai. Karena itu, urutan bagian _prompt_ menjadi keputusan desain. @gbr-23-susunan menunjukkan susunan yang dipakai Lumbung.
 
@@ -120,15 +120,15 @@ Syarat utamanya ketat: awalan harus identik sampai ke tiap karakter. Satu spasi 
 Aturan yang Lumbung pakai sederhana:
 
 - Yang tetap di depan, yang berubah di belakang. Tanggal, nama pelanggan, dan nomor permintaan tidak boleh muncul di bagian awal.
-- Definisi _tool_ diurutkan berdasarkan nama. Jika urutannya mengikuti urutan pendaftaran di kode, dua _pod_ bisa menghasilkan urutan berbeda, dan _cache_ tidak pernah kena.
-- Setiap perubahan versi _prompt_ mengosongkan _cache_. Perubahan _prompt_ dirilis di luar jam sibuk, dan biaya beberapa menit pertama setelah rilis memang lebih tinggi.
+- Definisi _tool_ diurutkan berdasarkan nama. Jika urutannya mengikuti urutan pendaftaran di kode, dua pod bisa menghasilkan urutan berbeda, dan _cache_ tidak pernah kena.
+- Setiap perubahan versi _prompt_ membuat isi _cache_ lama tidak terpakai. Lumbung merilis perubahan _prompt_ di luar jam sibuk dan menerima bahwa biaya beberapa menit pertama setelah rilis lebih tinggi.
 
 Hasilnya, sekitar 85% token di bagian awal dibaca dari _cache_. Biaya masukan model besar turun sekitar 28%, dan _prefill_ menjadi lebih pendek. Inilah penyebab terbesar turunnya batang _prefill_ di @gbr-23-latensi.
 
 #insiden(judul: [Satu baris tanggal yang mahal])[
   Pada November 2025, seorang engineer menambahkan baris `Waktu sekarang: 2025-11-14 09:12` di awal instruksi sistem. Tujuannya baik: model perlu tahu tanggal untuk menghitung batas pengembalian dana. Baris itu berubah setiap menit, sehingga awalan _prompt_ tidak pernah sama.
 
-  Rasio token dari _cache_ turun dari 85% ke hampir nol. Biaya masukan naik 38% dalam seminggu. Tidak ada tes yang gagal, karena jawaban tetap benar. Masalah ini baru terlihat saat laporan biaya mingguan dibaca.
+  Rasio token dari _cache_ turun dari 85% ke hampir nol. Biaya masukan naik 38% dalam seminggu. Tidak ada tes yang gagal, karena jawaban tetap benar. Masalah ini baru terlihat saat seseorang membaca laporan biaya mingguan.
 
   Perbaikannya: tanggal dipindah ke akhir _prompt_, tanpa jam. Dasbor biaya kini menampilkan rasio token dari _cache_ per fitur, dengan _alert_ jika angkanya turun di bawah 60% selama satu jam.
 ]
@@ -137,7 +137,7 @@ Hasilnya, sekitar 85% token di bagian awal dibaca dari _cache_. Biaya masukan mo
 
 _Prompt caching_ tetap menghasilkan jawaban baru di setiap permintaan; yang dihemat hanya pemrosesan awalan. _Semantic cache_ melangkah lebih jauh. Ia menyimpan jawaban lengkap. Jika pertanyaan baru maknanya cukup dekat dengan pertanyaan yang sudah pernah dijawab, jawaban lama langsung dikembalikan tanpa memanggil LLM sama sekali.
 
-Ukuran "cukup dekat" memakai _embedding_ yang sama seperti di RAG. Pertanyaan diubah menjadi vektor, lalu dibandingkan dengan vektor pertanyaan yang tersimpan memakai _cosine similarity_. Jika skor tertinggi melewati ambang, misalnya 0,95, jawaban yang tersimpan dipakai. @kode-23-semantik menunjukkan versi sederhananya.
+Ukuran "cukup dekat" memakai _embedding_ yang sama seperti di RAG. _Cache_ mengubah pertanyaan menjadi vektor, lalu membandingkannya dengan vektor pertanyaan yang tersimpan memakai _cosine similarity_ (#bab(19)). Jika skor tertinggi melewati ambang, misalnya 0,95, jawaban yang tersimpan dipakai. @kode-23-semantik menunjukkan versi sederhananya.
 
 #figure(
   ```python
@@ -161,8 +161,8 @@ Ukuran "cukup dekat" memakai _embedding_ yang sama seperti di RAG. Pertanyaan di
           arr = np.asarray(v, dtype=np.float32)
           return arr / np.linalg.norm(arr)
 
-      async def cari(self, kategori: str, pertanyaan: str) -> str | None:
-          isi = self._isi.get(kategori)
+      async def cari(self, pertanyaan: str) -> str | None:
+          isi = [e for daftar in self._isi.values() for e in daftar]
           if not isi:
               return None
           q = await self._satuan(pertanyaan)
@@ -183,14 +183,14 @@ Ukuran "cukup dekat" memakai _embedding_ yang sama seperti di RAG. Pertanyaan di
       def kosongkan(self, kategori: str) -> None:
           self._isi.pop(kategori, None)  # dipicu event DokumenDiperbarui
   ```,
-  caption: [_Semantic cache_ di memori, dipisah per kategori. Di produksi, Lumbung menyimpan vektornya di Redis supaya bisa dipakai bersama oleh semua _pod_.],
+  caption: [_Semantic cache_ di memori, dipisah per kategori. Di produksi, Lumbung menyimpan vektornya di Redis supaya bisa dipakai bersama oleh semua pod.],
 ) <kode-23-semantik>
 
 Keuntungannya besar untuk pertanyaan yang berulang. Jawaban dari _cache_ keluar dalam sekitar 30 ms dan biayanya hampir nol. Pertanyaan seperti "berapa ongkir ke Bekasi?" atau "jam berapa batas pesan untuk dikirim hari ini?" ditanyakan ratusan kali per hari dengan kalimat yang sedikit berbeda.
 
 Risikonya juga besar. Dua pertanyaan bisa mirip secara makna tetapi butuh jawaban berbeda. "Berapa lama batas _refund_ untuk sayur?" dan "Berapa lama batas _refund_ untuk beras?" hanya berbeda satu kata. Skor kemiripannya bisa di atas 0,95, padahal jawabannya berbeda: 3 hari untuk produk segar, 7 hari untuk produk kering. Model _embedding_ menangkap topik, bukan detail kecil yang menentukan jawaban.
 
-Ambang adalah tombol pengatur antara hemat dan benar. @gbr-23-ambang menunjukkan hasil uji Lumbung pada 5.000 pertanyaan nyata yang sudah dilabeli: berapa persen yang terjawab dari _cache_, dan berapa persen dari jawaban _cache_ itu ternyata salah.
+Ambang adalah tombol pengatur antara hemat dan benar. @gbr-23-ambang menunjukkan hasil uji Lumbung pada 5.000 pertanyaan nyata yang sudah dilabeli. Grafik itu memperlihatkan berapa persen pertanyaan yang terjawab dari _cache_, dan berapa persen jawaban _cache_ yang ternyata salah.
 
 #gambar(
   grafik(
@@ -206,7 +206,7 @@ Ambang adalah tombol pengatur antara hemat dan benar. @gbr-23-ambang menunjukkan
   label: <gbr-23-ambang>,
 )
 
-Lumbung akhirnya memakai _semantic cache_ dengan tiga batasan. Pertama, hanya kategori yang ditandai aman, yaitu FAQ umum dan kebijakan, yang boleh masuk _cache_. Kategori ditentukan oleh _router_ yang dibahas di subbab berikutnya. Kedua, jawaban yang memakai _tool_ atau menyebut data pelanggan tidak pernah disimpan. Ketiga, _event_ `DokumenDiperbarui` dari #bab(19) mengosongkan _cache_ kategori yang terkait, sehingga perubahan kebijakan tidak tertahan oleh jawaban lama.
+Lumbung akhirnya memakai _semantic cache_ dengan tiga batasan. Pertama, hanya jawaban dari kategori yang ditandai aman, yaitu FAQ umum dan kebijakan, yang boleh disimpan. _Router_ di subbab berikutnya menentukan kategori itu saat jawaban pertama kali dibuat. Pencarian di _cache_ sendiri berjalan sebelum _router_, sehingga `cari()` memeriksa semua kategori sekaligus. Kedua, jawaban yang memakai _tool_ atau menyebut data pelanggan tidak pernah disimpan. Ketiga, _event_ `DokumenDiperbarui` dari #bab(19) mengosongkan _cache_ kategori yang terkait, sehingga perubahan kebijakan tidak tertahan oleh jawaban lama.
 
 #insiden(judul: [Jawaban milik orang lain])[
   Pada uji coba pertama, _semantic cache_ menyimpan semua jawaban tanpa memilah kategori. Uji coba itu hanya berjalan untuk karyawan Lumbung. Pada hari kedua, seorang karyawan bertanya "pesanan saya kok belum sampai?" dan mendapat jawaban yang menyebut nomor pesanan dan kota tujuan milik karyawan lain. Pertanyaan keduanya hampir sama persis, sehingga skornya 0,98.
@@ -249,7 +249,7 @@ _Model routing_ memilih model sesuai kesulitan pertanyaan. Sebuah _router_ menil
 
 Ada satu trik yang membuat _router_ ini hampir gratis. Lumbung sudah memanggil model kecil untuk menulis ulang kueri. Panggilan yang sama kini juga diminta mengembalikan kategori dan tingkat kesulitan dalam format JSON. Tidak ada panggilan tambahan, hanya beberapa token keluaran lagi.
 
-_Cascade_ adalah pendekatan lain. Pertanyaan dikirim dulu ke model yang lebih murah. Jawabannya diperiksa. Jika pemeriksaan gagal, pertanyaan dikirim ulang ke model yang lebih mahal. Ide ini dipopulerkan oleh makalah FrugalGPT, yang menunjukkan bahwa rangkaian model murah ke mahal bisa menyamai kualitas model termahal dengan biaya jauh lebih kecil.#footnote[Lingjiao Chen, Matei Zaharia, dan James Zou, "FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance", arXiv:2305.05176, 2023.] @kode-23-rute menunjukkan keduanya.
+_Cascade_ adalah pendekatan lain. Sistem mengirim pertanyaan dulu ke model yang lebih murah, lalu memeriksa jawabannya. Jika pemeriksaan gagal, pertanyaan dikirim ulang ke model yang lebih mahal. Makalah FrugalGPT mempopulerkan ide ini. Penulisnya menunjukkan bahwa rangkaian model murah ke mahal bisa menyamai kualitas model termahal dengan biaya jauh lebih kecil.#footnote[Lingjiao Chen, Matei Zaharia, dan James Zou, "FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance", arXiv:2305.05176, 2023.] @kode-23-rute menunjukkan keduanya.
 
 #figure(
   ```python
@@ -301,15 +301,15 @@ _Cascade_ adalah pendekatan lain. Pertanyaan dikirim dulu ke model yang lebih mu
   caption: [_Router_ yang sekaligus menulis ulang kueri, dan _cascade_ dua tingkat dengan pemeriksaan murah.],
 ) <kode-23-rute>
 
-Perhatikan cabang `except` di fungsi `rute`. Jika keluaran _router_ tidak valid, pertanyaan dikirim ke model besar. Kesalahan _router_ ke arah mahal hanya membuang uang. Kesalahan ke arah murah bisa memberi jawaban buruk kepada pelanggan. Arah kegagalan yang aman harus dipilih dengan sadar.
+Perhatikan cabang `except` di fungsi `rute`. Jika keluaran _router_ tidak valid, pertanyaan dikirim ke model besar. Kesalahan _router_ ke arah mahal hanya membuang uang. Kesalahan ke arah murah bisa memberi jawaban buruk kepada pelanggan. Pilih arah kegagalan yang aman dengan sadar.
 
-_Router_ juga perlu diawasi setelah dirilis. Pembagian 25/55/20 bisa bergeser, misalnya saat ada promo baru yang syaratnya rumit. Lumbung memantau dua angka: proporsi tiap tingkat per hari, dan skor kualitas per tingkat dari sampel percakapan. Jika proporsi "ringan" tiba-tiba naik sepuluh poin, kemungkinan besar _router_-nya yang berubah perilaku, bukan pelanggannya. Setiap bulan, tim Sari melabeli ulang 300 pertanyaan untuk mengecek akurasi _router_ itu sendiri.
+Awasi juga _router_ setelah dirilis. Pembagian 25/55/20 bisa bergeser, misalnya saat ada promo baru yang syaratnya rumit. Lumbung memantau dua angka: proporsi tiap tingkat per hari, dan skor kualitas per tingkat dari sampel percakapan. Jika proporsi "ringan" tiba-tiba naik sepuluh poin, kemungkinan besar _router_-nya yang berubah perilaku, bukan pelanggannya. Setiap bulan, tim Sari melabeli ulang 300 pertanyaan untuk mengecek akurasi _router_ itu sendiri.
 
 #tradeoff(judul: [Router atau cascade?])[
   _Router_ memutuskan sebelum menjawab, sehingga cocok dengan _streaming_: jawaban langsung mengalir dari model yang dipilih. Kelemahannya, _router_ bisa salah menilai kesulitan. _Cascade_ memutuskan setelah melihat jawaban, sehingga penilaiannya lebih akurat. Harganya, pertanyaan yang naik tingkat membayar dua kali dan menunggu dua kali, dan jawaban pertama tidak bisa di-_stream_ sebelum lolos pemeriksaan. Lumbung memakai _router_ untuk Tanya Lumbung, dan _cascade_ untuk pekerjaan latar belakang seperti ringkasan ulasan, yang tidak punya pengguna yang sedang menunggu.
 ]
 
-Sebelum memilih, Dimas menghitung biaya bulanan beberapa strategi memakai harga di @tbl-23-harga. Kualitas setiap strategi diukur dengan himpunan evaluasi dari #bab(21). @gbr-23-strategi merangkum hasilnya.
+Sebelum memilih, Dimas menghitung biaya bulanan beberapa strategi memakai harga di @tbl-23-harga. Ia mengukur kualitas setiap strategi dengan himpunan evaluasi dari #bab(21). @gbr-23-strategi merangkum hasilnya.
 
 #gambar(
   grafik(
@@ -332,9 +332,9 @@ Memakai `lumbung-sedang` untuk semua pertanyaan terlihat menarik dari sisi biaya
 
 == Batch dan paralelisasi
 
-Tidak semua pekerjaan AI punya pengguna yang menunggu. Ringkasan ulasan produk di Lumbung dibuat ulang setiap malam untuk sekitar 20.000 produk yang mendapat ulasan baru. Pelabelan kategori tiket yang sudah ditutup juga bisa menunggu beberapa jam. Untuk pekerjaan seperti ini, latensi per permintaan tidak penting. Yang penting adalah biaya total dan waktu selesai seluruh pekerjaan.
+Tidak semua pekerjaan AI punya pengguna yang menunggu. Lumbung membuat ulang ringkasan ulasan produk setiap malam untuk sekitar 20.000 produk yang mendapat ulasan baru. Pelabelan kategori tiket yang sudah ditutup juga bisa menunggu beberapa jam. Untuk pekerjaan seperti ini, latensi per permintaan tidak penting. Yang penting adalah biaya total dan waktu selesai seluruh pekerjaan.
 
-Beberapa penyedia besar menawarkan API _batch_ untuk keperluan ini. Anda mengirim ribuan permintaan sekaligus dalam satu berkas, lalu mengambil hasilnya beberapa jam kemudian, paling lama 24 jam. Sebagai imbalan menunggu, harganya dipotong, sering kali separuh harga.#footnote[Anthropic, "Batch processing", dokumentasi Claude API, diakses Desember 2026.] Untuk ringkasan ulasan Lumbung, potongan ini menghemat sekitar Rp4 juta per bulan tanpa mengubah kualitas.
+Beberapa penyedia besar menawarkan API _batch_ untuk keperluan ini. Anda mengirim ribuan permintaan sekaligus dalam satu berkas, lalu mengambil hasilnya beberapa jam kemudian, paling lama 24 jam. Sebagai imbalan menunggu, harganya dipotong, sering kali sampai separuh harga.#footnote[Anthropic, "Batch processing", dokumentasi Claude API, diakses Desember 2026.] Untuk ringkasan ulasan Lumbung, potongan ini menghemat sekitar Rp4 juta per bulan tanpa mengubah kualitas.
 
 Jika API _batch_ tidak tersedia, atau hasilnya dibutuhkan dalam hitungan menit, pekerjaan bisa diparalelkan. Kuncinya adalah membatasi jumlah permintaan yang berjalan bersamaan. Tanpa batas, 20.000 permintaan dikirim serentak, penyedia membalas HTTP 429 (terlalu banyak permintaan), dan _retry_ memperparah keadaan (#bab(13)).
 
@@ -375,17 +375,17 @@ Batas di sisi klien saja belum cukup. Pekerjaan malam dan Tanya Lumbung memakai 
 
 Teknik di subbab sebelumnya mengurangi harga per token. Cara yang lebih langsung adalah mengurangi jumlah token. Lumbung menetapkan anggaran untuk setiap bagian _prompt_, sama seperti anggaran latensi di #bab(2).
 
-Riwayat percakapan adalah bagian yang paling mudah membengkak. Percakapan panjang tentang satu keluhan bisa mencapai 30 giliran. Lumbung menyimpan enam giliran terakhir apa adanya. Giliran yang lebih lama diringkas oleh `lumbung-kecil` menjadi paling banyak 200 token. Ringkasan dibuat ulang setiap enam giliran, bukan setiap pertanyaan, supaya biayanya tidak ikut membengkak.
+Riwayat percakapan adalah bagian yang paling mudah membengkak. Percakapan panjang tentang satu keluhan bisa mencapai 30 giliran. Seperti di #bab(18), Lumbung mengirim enam giliran terakhir apa adanya. Giliran yang lebih lama diringkas `lumbung-kecil` menjadi paling banyak 200 token. Ringkasan dibuat ulang setiap enam giliran, bukan setiap pertanyaan, supaya biayanya tidak ikut membengkak.
 
-Potongan dokumen dibatasi lima, sesuai hasil pengukuran _recall_ di #bab(19). Menambah potongan ke sepuluh hanya menaikkan _recall_ tiga poin tetapi menambah 2.000 token. Konteks yang lebih panjang juga tidak selalu lebih baik untuk kualitas. Penelitian Nelson Liu dan rekan-rekannya menunjukkan bahwa model cenderung lebih jarang memakai informasi yang terletak di tengah konteks panjang dibanding di awal atau di akhir.#footnote[Nelson F. Liu dkk., "Lost in the Middle: How Language Models Use Long Contexts", _Transactions of the Association for Computational Linguistics_, 2024.]
+Potongan dokumen dibatasi lima, sesuai hasil pengukuran _recall_ di #bab(19). Menambah potongan ke sepuluh hanya menaikkan _recall_ tiga poin tetapi menambah 2.000 token. Konteks yang lebih panjang juga tidak selalu lebih baik untuk kualitas. Seperti dibahas di #bab(18), model cenderung lebih jarang memakai informasi yang terletak di tengah konteks panjang.#footnote[Nelson F. Liu dkk., "Lost in the Middle: How Language Models Use Long Contexts", _Transactions of the Association for Computational Linguistics_, 2024.]
 
-Token keluaran dibatasi dua cara. Parameter `max_tokens` diset 600 sebagai pagar keras. Instruksi sistem meminta jawaban paling banyak 120 kata kecuali pelanggan meminta rincian. Pagar keras saja tidak cukup, karena jawaban yang terpotong di tengah kalimat lebih buruk daripada jawaban pendek yang utuh.
+Lumbung membatasi token keluaran dengan dua cara. Parameter `max_tokens` bernilai 600 sebagai pagar keras. Instruksi sistem meminta jawaban paling banyak 120 kata kecuali pelanggan meminta rincian. Pagar keras saja tidak cukup, karena jawaban yang terpotong di tengah kalimat lebih buruk daripada jawaban pendek yang utuh.
 
 === Biaya per fitur dan per pelanggan
 
 Tagihan penyedia hanya menunjukkan total. Untuk mengambil keputusan, Lumbung perlu tahu biaya per fitur dan per pelanggan. Model _gateway_ mewajibkan setiap panggilan membawa dua label: nama fitur dan identitas pelanggan. Dari label itu, dasbor biaya bisa menjawab pertanyaan seperti "berapa biaya ringkasan ulasan bulan ini?" atau "pelanggan mana yang memakai Tanya Lumbung secara tidak wajar?".
 
-Data per pelanggan juga menjadi dasar kuota. Tanpa kuota, satu skrip otomatis bisa memakai Tanya Lumbung sebagai LLM gratis. Skrip seperti itu bisa menghabiskan anggaran sebulan dalam beberapa hari. Di #bab(22), risiko ini disebut konsumsi tanpa batas. @kode-23-kuota menunjukkan pencatatan biaya dan pemeriksaan kuota harian memakai Redis.
+Data per pelanggan juga menjadi dasar kuota. #bab(22) menceritakan malam Januari 2026, saat sebuah skrip memakai Tanya Lumbung sebagai LLM gratis, dan anggaran token harian yang dipasang sesudahnya. Lumbung kemudian mengganti satuan anggaran itu menjadi rupiah. Satu token `lumbung-besar` dua puluh kali lebih mahal daripada satu token `lumbung-kecil`, sehingga batas dalam token tidak mencerminkan biaya setelah ada _router_. @kode-23-kuota menunjukkan pencatatan biaya dan pemeriksaan kuota harian memakai Redis.
 
 #figure(
   ```python
@@ -430,7 +430,7 @@ Data per pelanggan juga menjadi dasar kuota. Tanpa kuota, satu skrip otomatis bi
   caption: [Mencatat biaya setiap panggilan per pelanggan dan per fitur, lalu menolak permintaan jika kuota harian habis.],
 ) <kode-23-kuota>
 
-Kuota Rp1.500 per hari setara sekitar lima pertanyaan berat atau puluhan pertanyaan ringan. Angka ini dipilih dari data: 99,8% pelanggan tidak pernah memakai lebih dari Rp400 per hari. Pelanggan yang melewati kuota tidak ditolak mentah-mentah. Mereka diarahkan ke formulir dukungan biasa. Jika banyak pelanggan menyentuh kuota pada hari yang sama, tim Sari menerima notifikasi. Kejadian seperti itu biasanya tanda ada masalah di tempat lain, misalnya pengiriman yang terlambat secara massal.
+Kuota Rp1.500 per hari setara sekitar lima pertanyaan berat atau puluhan pertanyaan ringan. Lumbung memilih angka ini dari data: 99,8% pelanggan tidak pernah memakai lebih dari Rp400 per hari. Pelanggan yang melewati kuota tidak ditolak mentah-mentah; Tanya Lumbung mengarahkan mereka ke formulir dukungan biasa. Jika banyak pelanggan menyentuh kuota pada hari yang sama, tim Sari menerima notifikasi. Kejadian seperti itu biasanya tanda ada masalah di tempat lain, misalnya pengiriman yang terlambat secara massal.
 
 Ada satu celah yang sengaja diterima. Pemeriksaan dan pencatatan terjadi di dua langkah terpisah, sehingga beberapa permintaan bersamaan bisa sedikit melewati kuota. Untuk kuota biaya harian, selisih satu atau dua pertanyaan tidak masalah. Untuk kuota yang menyangkut uang pelanggan, misalnya saldo kredit berbayar, pemeriksaan dan pengurangan harus atomik.
 
