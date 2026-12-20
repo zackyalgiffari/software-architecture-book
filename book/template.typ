@@ -135,6 +135,8 @@
     ]
   }
   set figure(gap: 0.9em)
+  // Kode panjang boleh terpotong ke halaman berikutnya agar tidak ada halaman setengah kosong.
+  show figure.where(kind: raw): set block(breakable: true)
   show figure: set block(spacing: 1.6em)
 
   // Tabel
