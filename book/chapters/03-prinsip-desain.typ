@@ -14,7 +14,7 @@ Setelah membaca bab ini, Anda akan bisa menilai apakah sebuah modul cukup dalam 
 
 == Modul dan information hiding
 
-Modul adalah bagian kode yang punya antarmuka dan isi. Antarmuka adalah apa yang perlu diketahui pemakainya. Isi adalah cara modul itu bekerja. Di Python, modul bisa berupa satu fungsi, satu kelas, satu berkas, atau satu paket. Prinsip di bab ini berlaku di semua tingkat itu, dan juga di tingkat _service_.
+Modul adalah bagian kode yang punya antarmuka dan isi. Antarmuka adalah apa yang perlu diketahui pemakainya. Isi adalah cara modul itu bekerja. Dalam arti ini, modul bisa berupa satu fungsi, satu kelas, satu berkas Python, atau satu paket. Prinsip di bab ini berlaku di semua tingkat itu, dan juga di tingkat _service_.
 
 Pertanyaan pentingnya adalah cara memecah sistem menjadi modul. Pada 1972, David Parnas menulis makalah pendek tentang pertanyaan ini.#footnote[David L. Parnas, "On the Criteria To Be Used in Decomposing Systems into Modules", _Communications of the ACM_, Desember 1972.] Ia membandingkan dua cara memecah program yang sama. Cara pertama mengikuti langkah pemrosesan, seperti diagram alir: baca masukan, olah, urutkan, cetak. Cara kedua mengikuti keputusan desain yang kemungkinan besar akan berubah. Setiap modul menyembunyikan satu keputusan itu dari modul lain.
 
@@ -22,13 +22,13 @@ Kedua cara sama-sama menghasilkan program yang berjalan. Perbedaannya baru teras
 
 Modul Pengiriman Lumbung pada 2022 memberi contoh nyata. Kodenya dipecah per langkah: `ambil_pesanan.py`, `hitung_ongkir.py`, `panggil_kurir.py`, dan `simpan_resi.py`. Keempatnya membaca _dictionary_ respons dari API mitra kurir. Saat Lumbung menambah mitra kurir kedua, keempat berkas harus diubah. Setelah ditulis ulang, modul itu dipecah per rahasia. `TarifKurir` menyembunyikan tabel tarif dan pembagian zona. `KlienKurir` menyembunyikan format API setiap mitra. `Resi` menyembunyikan cara nomor resi disimpan. Mitra kurir ketiga cukup ditambahkan sebagai satu `KlienKurir` baru.
 
-Ousterhout menyebut kebalikan prinsip ini sebagai kebocoran informasi (_information leakage_): satu keputusan desain tercermin di beberapa modul. Kebocoran tidak selalu terlihat sebagai impor. Modul impor katalog pemasok dan modul ekspor laporan stok di Lumbung tidak saling mengimpor. Namun keduanya tahu format berkas CSV dari pemasok. Saat format itu berubah, keduanya harus berubah bersama. Kebocoran seperti ini adalah _coupling_ yang tidak tercatat di graf dependensi mana pun.
+John Ousterhout menyebut kebalikan prinsip ini sebagai kebocoran informasi (_information leakage_): satu keputusan desain tercermin di beberapa modul.#footnote[John Ousterhout, _A Philosophy of Software Design_, Yaknyam Press, 2018.] Kebocoran tidak selalu terlihat sebagai impor. Modul impor katalog pemasok dan modul ekspor laporan stok di Lumbung tidak saling mengimpor. Namun keduanya tahu format berkas CSV dari pemasok. Saat format itu berubah, keduanya harus berubah bersama. Kebocoran seperti ini adalah ketergantungan tersembunyi yang tidak tercatat di graf dependensi mana pun.
 
 Dari sini muncul satu pertanyaan yang berguna saat review kode: keputusan apa yang disembunyikan modul ini? Jika jawabannya "tidak ada", modul itu mungkin tidak perlu ada.
 
 === Modul dalam dan modul dangkal
 
-John Ousterhout memberi cara lain untuk menilai modul.#footnote[John Ousterhout, _A Philosophy of Software Design_, Yaknyam Press, 2018.] Ia menggambarkan modul sebagai persegi panjang. Sisi atasnya adalah antarmuka, yaitu biaya yang dibayar pemakai untuk memahami modul. Luasnya adalah kemampuan yang diberikan modul. Modul dalam (_deep module_) punya antarmuka kecil tetapi kemampuan besar. Modul dangkal (_shallow module_) punya antarmuka yang hampir serumit isinya.
+Ousterhout memberi cara lain untuk menilai modul. Ia menggambarkan modul sebagai persegi panjang. Sisi atasnya adalah antarmuka, yaitu biaya yang dibayar pemakai untuk memahami modul. Luasnya adalah kemampuan yang diberikan modul. Modul dalam (_deep module_) punya antarmuka kecil tetapi kemampuan besar. Modul dangkal (_shallow module_) punya antarmuka yang hampir serumit isinya.
 
 @gbr-03-dalam membandingkan dua versi kode ongkir di Lumbung. Versi dangkal punya empat metode: `zona_kota()`, `tarif_zona()`, `kurir_aktif()`, dan `faktor_berat()`. Setiap pemanggil harus tahu urutan memanggilnya dan aturan menggabungkan hasilnya. Ada tiga pemanggil (checkout, halaman produk, dan aplikasi pemasok), sehingga aturan itu ditulis tiga kali. Versi dalam hanya punya satu metode, `hitung(kota_tujuan, berat_gram)`. Pemilihan kurir, zona, pembulatan berat, dan _cache_ tarif ada di dalamnya.
 
@@ -69,7 +69,7 @@ Ousterhout juga memperingatkan kebiasaan yang ia sebut _classitis_: memecah kode
 
 Dua ukuran paling tua untuk menilai pemecahan modul adalah kohesi dan _coupling_. Keduanya berasal dari Larry Constantine dan rekan-rekannya pada era _structured design_.#footnote[W. P. Stevens, G. J. Myers, dan L. L. Constantine, "Structured Design", _IBM Systems Journal_, vol. 13, no. 2, 1974.]
 
-Kohesi adalah seberapa erat isi satu modul saling berhubungan. Modul yang kohesif berisi hal-hal yang berubah bersama karena alasan yang sama. Kebalikannya adalah berkas `utils.py` yang berisi fungsi format tanggal, validasi nomor telepon, dan perhitungan pajak. Fungsi-fungsi itu hanya berkumpul karena tidak ada tempat lain. Literatur lama membedakan tujuh tingkat kohesi, dari kohesi kebetulan seperti `utils.py` sampai kohesi fungsional, saat semua isi modul bekerja untuk satu tugas. Untuk kerja sehari-hari, cukup tanyakan: apakah isi modul ini berubah karena alasan yang sama?
+Kohesi adalah seberapa erat isi satu modul saling berhubungan. Modul yang kohesif berisi hal-hal yang berubah bersama karena alasan yang sama. Kebalikannya adalah berkas `utils.py` yang berisi fungsi format tanggal, validasi nomor telepon, dan perhitungan pajak. Fungsi-fungsi itu hanya berkumpul karena tidak ada tempat lain. Edward Yourdon dan Constantine membedakan tujuh tingkat kohesi, dari kohesi kebetulan seperti `utils.py` sampai kohesi fungsional, saat semua isi modul bekerja untuk satu tugas.#footnote[Edward Yourdon dan Larry L. Constantine, _Structured Design_, Prentice Hall, 1979.] Untuk kerja sehari-hari, cukup tanyakan: apakah isi modul ini berubah karena alasan yang sama?
 
 _Coupling_ adalah seberapa besar satu modul bergantung pada modul lain. Ukuran praktisnya sederhana: jika modul A berubah, seberapa besar kemungkinan modul B juga harus berubah? Semakin besar kemungkinannya, semakin kuat _coupling_ antara keduanya.
 
@@ -139,27 +139,27 @@ Fungsi `hitung_total()` dari pembuka bab ini mengandung dua jenis sekaligus. Fun
       return sum(i.harga * i.jumlah for i in daftar_item)
 
 
-  def total_dibayar(daftar_item: list[ItemPesanan], diskon: int) -> int:
+  def total_belanja(daftar_item: list[ItemPesanan], diskon: int) -> int:
       return subtotal(daftar_item) - diskon
 
 
-  def total_faktur(
+  def total_tagihan(
       daftar_item: list[ItemPesanan], diskon: int, ongkir: int
   ) -> int:
-      # Faktur memakai angka yang sama dengan pembayaran, tanpa pembulatan
-      return total_dibayar(daftar_item, diskon) + ongkir
+      # Dipakai pembayaran dan faktur sekaligus, tanpa pembulatan
+      return total_belanja(daftar_item, diskon) + ongkir
   ```,
   placement: auto,
   caption: [Memecah fungsi yang diatur penanda menjadi beberapa fungsi kecil. Setiap pemanggil memilih fungsi yang sesuai, bukan memilih kombinasi penanda.],
 ) <kode-03-total>
 
-Versi baru sedikit lebih panjang, tetapi setiap fungsi hanya punya satu alasan untuk berubah. Hubungan antara faktur dan pembayaran juga tertulis di kode: `total_faktur()` memanggil `total_dibayar()`. Selisih satu rupiah tidak mungkin terjadi lagi, karena keduanya memakai perhitungan yang sama. Laporan keuangan yang butuh pembulatan ke ratusan melakukannya sendiri, di modul laporan.
+Versi baru sedikit lebih panjang, tetapi setiap fungsi hanya punya satu alasan untuk berubah. Hubungan antara faktur dan pembayaran juga tertulis di kode: keduanya mengambil angka dari `total_tagihan()`. Selisih seperti di awal bab tidak mungkin terjadi lagi, karena keduanya memakai perhitungan yang sama. Laporan keuangan yang butuh pembulatan ke ratusan melakukannya sendiri, di modul laporan.
 
 === Mengukur coupling dengan angka
 
 _Coupling_ antarmodul bisa dihitung secara kasar dari graf impor. Robert C. Martin memakai dua angka. _Afferent coupling_ (Ca) adalah jumlah modul lain yang bergantung pada sebuah modul. _Efferent coupling_ (Ce) adalah jumlah modul lain yang dipakai modul itu. Dari keduanya ia menghitung ketidakstabilan: I = Ce / (Ca + Ce). Nilai mendekati 0 berarti modul itu dipakai banyak pihak, sehingga sulit diubah. Nilai mendekati 1 berarti modul itu bergantung pada banyak pihak tetapi tidak ada yang bergantung padanya, sehingga bebas diubah.
 
-Saat Lumbung menghitungnya pada 2023, `common/harga.py` punya Ca sebesar 46 dan Ce sebesar 9. Ketidakstabilannya 0,16, artinya sangat stabil dalam arti sangat sulit diubah. Masalahnya, isi modul itu berubah hampir setiap minggu. Modul yang sering berubah seharusnya punya sedikit pemakai. Angka sederhana ini membuat masalah yang selama ini hanya dirasakan menjadi terlihat di rapat.
+Saat Lumbung menghitungnya pada 2023, `common/harga.py` punya Ca sebesar 46 dan Ce sebesar 9. Ketidakstabilannya 0,16. Dalam istilah Martin, modul itu sangat stabil, yaitu sangat sulit diubah. Masalahnya, isi modul itu berubah hampir setiap minggu. Modul yang sering berubah seharusnya punya sedikit pemakai. Angka sederhana ini membuat masalah yang selama ini hanya dirasakan menjadi terlihat di rapat.
 
 == SOLID dengan Python
 
@@ -217,7 +217,7 @@ Aturan promo Lumbung adalah tempat yang tepat untuk prinsip ini. Tim Promo melun
   caption: [Aturan promo sebagai kelas-kelas kecil yang memenuhi `AturanPromo`. Promo baru berarti kelas baru; `diskon_terbaik()` tidak perlu diubah.],
 ) <kode-03-promo>
 
-`AturanPromo` adalah `Protocol`, sehingga `DiskonWarung` tidak perlu mewarisi apa pun. Kelas mana saja yang punya metode `berlaku()` dan `diskon()` dengan tanda tangan yang sama akan diterima oleh pemeriksa tipe seperti mypy. Setiap aturan bisa dites sendiri dengan satu keranjang contoh.
+`AturanPromo` adalah `Protocol`, sehingga `DiskonWarung` tidak perlu mewarisi apa pun. Kelas mana saja yang punya metode `berlaku()` dan `diskon()` dengan parameter dan tipe kembalian yang sama akan diterima oleh pemeriksa tipe seperti mypy. Setiap aturan bisa dites sendiri dengan satu keranjang contoh.
 
 Prinsip ini punya harga. Setiap titik perluasan menambah satu abstraksi yang harus dipahami. Terapkan hanya di sumbu yang memang sering berubah. Aturan promo berubah setiap minggu, sehingga layak. Rumus pajak berubah beberapa tahun sekali, sehingga fungsi biasa sudah cukup. #bab(9) membawa ide ini lebih jauh, dengan aturan promo sebagai _plugin_ yang dipasang terpisah.
 
@@ -257,7 +257,7 @@ Pada 2022, `LayananCheckout` di Lumbung mengimpor `KlienPembayaranHttp` secara l
   label: <gbr-03-dip>,
 )
 
-Perhatikan bahwa `GerbangPembayaran` berada di dalam modul Checkout. Antarmuka itu ditulis dengan bahasa checkout, misalnya "tagih pesanan ini", bukan dengan istilah API penyedia. Adapter di modul infrastruktur yang menyesuaikan diri, menerjemahkan bahasa checkout ke format penyedia. @kode-03-dip menunjukkan kodenya.
+Perhatikan bahwa `GerbangPembayaran` berada di dalam modul Checkout. Antarmuka itu ditulis dengan bahasa checkout, misalnya "tagih pesanan ini", bukan dengan istilah API penyedia. Yang menyesuaikan diri adalah adapter di modul infrastruktur: ia menerjemahkan bahasa checkout ke format penyedia. @kode-03-dip menunjukkan kodenya.
 
 #figure(
   ```python
@@ -306,7 +306,7 @@ Perhatikan bahwa `GerbangPembayaran` berada di dalam modul Checkout. Antarmuka i
 
 Modul Checkout sekarang tidak mengimpor httpx sama sekali. Tes checkout berjalan dalam milidetik dengan `GerbangPembayaranPalsu`. Penyedia kedua cukup ditambahkan sebagai adapter baru di modul infrastruktur. #bab(5) mengembangkan ide ini menjadi Hexagonal Architecture, dengan port dan adapter di seluruh tepi aplikasi.
 
-Tidak setiap dependensi perlu dibalik. Pustaka standar Python dan pustaka yang stabil seperti Pydantic boleh diimpor langsung oleh kode domain. Balik dependensi ke hal yang mahal diganti atau sulit dites: jaringan, basis data, penyedia pihak ketiga, dan jam sistem. Membalik semuanya hanya menghasilkan banyak `Protocol` dangkal.
+Tidak setiap dependensi perlu dibalik. Pustaka standar Python dan pustaka yang stabil seperti Pydantic boleh diimpor langsung oleh kode domain. Balik hanya dependensi ke hal yang mahal diganti atau sulit dites: jaringan, basis data, penyedia pihak ketiga, dan jam sistem. Membalik semuanya hanya menghasilkan banyak `Protocol` dangkal.
 
 === Dua prinsip lainnya
 
@@ -351,7 +351,9 @@ Dua bagian kode disebut _connascent_ jika perubahan pada satu bagian mengharuska
   label: <gbr-03-connascence>,
 )
 
-Jenis statis bisa dilihat dengan membaca kode. _Connascence_ nama berarti pemanggil harus tahu nama fungsi. Ini bentuk paling lemah, dan editor bisa mengganti nama secara otomatis. _Connascence_ makna berarti dua bagian harus sepakat tentang arti sebuah nilai, misalnya angka `3` berarti "sudah dibayar". _Connascence_ posisi berarti keduanya harus sepakat tentang urutan, misalnya urutan argumen. _Connascence_ algoritma berarti keduanya harus memakai algoritma yang sama. Contohnya, _service_ Pembayaran menandatangani _webhook_ dengan HMAC, dan _service_ Pesanan memverifikasinya dengan cara yang persis sama.
+Jenis statis bisa dilihat dengan membaca kode. _Connascence_ nama berarti pemanggil harus tahu nama fungsi. Ini bentuk paling lemah, dan editor bisa mengganti nama secara otomatis. _Connascence_ makna berarti dua bagian harus sepakat tentang arti sebuah nilai, misalnya angka `3` berarti "sudah dibayar". _Connascence_ posisi berarti keduanya harus sepakat tentang urutan, misalnya urutan argumen.
+
+_Connascence_ algoritma berarti keduanya harus memakai algoritma yang sama. Contohnya, _service_ Pembayaran menandatangani _webhook_ dengan HMAC, yaitu tanda tangan yang dihitung dari isi pesan dan kunci rahasia bersama. _Service_ Pesanan memverifikasinya dengan cara yang persis sama.
 
 Jenis dinamis hanya terlihat saat program berjalan. Contohnya, `buka_koneksi()` harus dipanggil sebelum `kirim()` (eksekusi), atau stok di Katalog dan di Pesanan harus selalu cocok (nilai). Karena tidak terlihat di kode, jenis ini paling sering menjadi sumber _bug_ yang sulit dilacak.
 
@@ -407,22 +409,24 @@ Tidak semua _connascence_ bisa dilemahkan. Tanda tangan HMAC pada _webhook_ teta
 
 == DRY dan coupling
 
-Prinsip DRY (Don't Repeat Yourself) berasal dari Andy Hunt dan Dave Thomas.#footnote[Andrew Hunt dan David Thomas, _The Pragmatic Programmer_, Addison-Wesley, 1999.] Rumusan aslinya sering terlupa: setiap potong pengetahuan harus punya satu representasi yang jelas dan berwenang di dalam sistem. Yang dilarang adalah pengetahuan yang diulang, bukan teks kode yang mirip.
+Prinsip DRY (_Don't Repeat Yourself_) berasal dari Andy Hunt dan Dave Thomas.#footnote[Andrew Hunt dan David Thomas, _The Pragmatic Programmer_, Addison-Wesley, 1999.] Rumusan aslinya sering terlupa: setiap potong pengetahuan harus punya satu representasi yang jelas dan berwenang di dalam sistem. Yang dilarang adalah pengetahuan yang diulang, bukan teks kode yang mirip.
 
-Perbedaan itu penting. Modul Pengiriman punya batas berat 20 kg untuk kurir motor. Modul Promo punya batas berat 20 kg untuk gratis ongkir. Angkanya sama, tetapi pengetahuannya berbeda. Batas pertama ditentukan oleh kapasitas kendaraan. Batas kedua ditentukan oleh anggaran promo. Jika keduanya digabung menjadi satu konstanta `BATAS_BERAT`, kedua modul jadi terikat. Saat tim Promo menaikkan batas ke 25 kg untuk Panen Raya, kurir motor tiba-tiba menerima paket yang terlalu berat.
+Perbedaan itu penting. Modul Pengiriman punya batas berat 20 kg untuk kurir motor. Modul Promo punya batas berat 20 kg untuk gratis ongkir. Angkanya sama, tetapi pengetahuannya berbeda. Batas pertama ditentukan oleh kapasitas kendaraan. Batas kedua ditentukan oleh anggaran promo. Jika keduanya digabung menjadi satu konstanta `BATAS_BERAT`, kedua modul jadi terikat. Begitu tim Promo menaikkan batas ke 25 kg untuk Panen Raya, kurir motor akan menerima paket yang terlalu berat.
 
-Sandi Metz merumuskan pelajaran ini dengan tajam: duplikasi jauh lebih murah daripada abstraksi yang salah.#footnote[Sandi Metz, "The Wrong Abstraction", sandimetz.com, Januari 2016.] Gejala abstraksi yang salah mudah dikenali. Abstraksi itu terus menerima parameter baru, setiap pemanggil memakai kombinasi parameter yang berbeda, dan tidak ada yang berani mengubahnya. `hitung_total()` di awal bab ini menunjukkan semua gejala itu. Saran Metz terdengar mundur, tetapi berhasil. Kembalikan kode abstraksi ke setiap pemanggil, hapus bagian yang tidak dipakai masing-masing, lalu biarkan setiap versi berkembang sendiri. Jika pola yang sama muncul lagi setelah itu, barulah buat abstraksi baru.
+Sandi Metz merumuskan pelajaran ini dengan tajam: duplikasi jauh lebih murah daripada abstraksi yang salah.#footnote[Sandi Metz, "The Wrong Abstraction", sandimetz.com, Januari 2016.] Gejala abstraksi yang salah mudah dikenali. Abstraksi itu terus menerima parameter baru, setiap pemanggil memakai kombinasi parameter yang berbeda, dan tidak ada yang berani mengubahnya. `hitung_total()` di awal bab ini menunjukkan semua gejala itu.
 
-Banyak tim memakai aturan tiga. Tulis kode yang mirip dua kali tanpa rasa bersalah, lalu buat abstraksi saat contoh ketiga muncul. Pada contoh ketiga, bagian yang benar-benar sama dan bagian yang berbeda biasanya sudah terlihat.
+Saran Metz terdengar seperti langkah mundur. Kembalikan kode abstraksi ke setiap pemanggil, hapus bagian yang tidak dipakai masing-masing, lalu biarkan setiap versi berkembang sendiri. Jika pola yang sama muncul lagi setelah itu, barulah buat abstraksi baru.
+
+Martin Fowler menuliskan aturan tiga, yang ia dapat dari Don Roberts.#footnote[Martin Fowler, _Refactoring: Improving the Design of Existing Code_, Addison-Wesley, 1999.] Tulis kode yang mirip dua kali tanpa rasa bersalah, lalu buat abstraksi saat contoh ketiga muncul. Pada contoh ketiga, bagian yang benar-benar sama dan bagian yang berbeda biasanya sudah terlihat.
 
 === Pustaka bersama lintas tim
 
-Duplikasi di dalam satu modul hampir selalu layak dihapus. Duplikasi antar-_service_ milik tim berbeda lain ceritanya. Di sini abstraksi bersama berarti pustaka bersama, dan pustaka bersama berarti jadwal rilis yang saling terikat.
+Di dalam satu modul, abstraksi bersama murah dibuat dan murah dibongkar, karena pemiliknya satu tim. Duplikasi antar-_service_ milik tim berbeda lain ceritanya. Di sini abstraksi bersama berarti pustaka bersama, dan pustaka bersama berarti jadwal rilis yang saling terikat.
 
 #insiden(judul: [Satu kolom baru, dua jam tanpa notifikasi])[
-  Pada 2024, enam _service_ Lumbung memakai pustaka `lumbung-common`. Isinya pengaturan log, klien HTTP dengan _retry_, dan model Pydantic untuk semua _event_, termasuk `PesananDibuat`. Tim Pesanan menambahkan kolom wajib `kanal_penjualan` ke model itu dan merilis versi 3.2.
+  Pada 2024, aplikasi inti Lumbung dan empat _service_ yang sudah dipisah, termasuk Notifikasi, memakai pustaka `lumbung-common`. Pustaka itu berisi pengaturan log, klien HTTP dengan _retry_, dan model Pydantic untuk semua _event_, termasuk `PesananDibuat`. Tim Pesanan menambahkan kolom wajib `kanal_penjualan` ke model itu dan merilis versi 3.2. Aplikasi inti, tempat modul Pesanan menerbitkan `PesananDibuat`, baru akan memakai versi itu pada jadwal rilis berikutnya.
 
-  _Service_ Notifikasi memperbarui pustakanya hari itu juga. _Service_ Promo, yang juga menerbitkan `PesananDibuat` untuk pesanan dari kupon, masih memakai versi 3.1. Sejak saat itu, Notifikasi menolak setiap _event_ dari Promo karena kolom wajib tidak ada. Selama dua jam, sekitar 9.000 pembeli tidak menerima SMS konfirmasi.
+  _Service_ Notifikasi memperbarui pustakanya hari itu juga. Sejak saat itu, Notifikasi menolak setiap `PesananDibuat` dari aplikasi inti karena kolom wajib tidak ada. Selama dua jam, sekitar 9.000 pembeli tidak menerima SMS konfirmasi.
 
   Perbaikannya bukan menambah koordinasi rilis. Model _event_ dikeluarkan dari `lumbung-common`. Setiap konsumen sekarang mendefinisikan model sendiri yang hanya berisi kolom yang ia pakai, dan mengabaikan kolom yang tidak ia kenal. Kontrak _event_ dijaga lewat skema yang diperiksa di CI (#bab(8)).
 ]
@@ -434,11 +438,11 @@ Setelah insiden itu, Lumbung memakai aturan sederhana untuk pustaka bersama. Kod
 ]
 
 #ai-corner(judul: [Prompt yang disalin dan skema tool sebagai kontrak])[
-  Pada 2025, instruksi "jawab dengan bahasa Indonesia yang sopan dan jangan menyebut harga yang tidak ada di konteks" muncul di empat _prompt_ berbeda: Tanya Lumbung, ringkasan ulasan, balasan email otomatis, dan _agent_ untuk pemasok. Saat tim Legal meminta tambahan larangan membuat klaim kesehatan untuk produk jamu, tiga _prompt_ diperbarui. Satu terlewat, dan ringkasan ulasan sempat menulis "jamu ini menyembuhkan diabetes".
+  Pada 2025, instruksi "jawab dengan bahasa Indonesia yang sopan dan jangan menyebut harga yang tidak ada di konteks" muncul di empat _prompt_ berbeda. _Prompt_ adalah instruksi teks yang dikirim ke model bahasa. Keempatnya milik Tanya Lumbung (asisten AI untuk pembeli), ringkasan ulasan, balasan email otomatis, dan _agent_ yang membantu pemasok mengatur stok. Saat tim Legal meminta tambahan larangan membuat klaim kesehatan untuk produk jamu, tiga _prompt_ diperbarui. Satu terlewat, dan ringkasan ulasan sempat menulis "jamu ini menyembuhkan diabetes".
 
   Ini _connascence_ makna dengan derajat empat dan jarak antartim. Perbaikannya sama seperti kode biasa. Potongan instruksi bersama disimpan sebagai berkas _prompt_ berversi dengan satu pemilik, lalu dirujuk dengan nama oleh setiap fitur. #bab(18) membahas _prompt_ sebagai artefak.
 
-  _Tool_ yang dipanggil LLM juga merupakan kontrak. Nama _tool_, deskripsi, dan skema argumennya dibaca oleh model. Fungsi Python yang menjalankannya harus sepakat dengan skema itu. Jika skema ditulis tangan terpisah dari validasinya, keduanya akan menyimpang. @kode-03-tool membuat keduanya dari satu model Pydantic.
+  _Tool_, yaitu fungsi yang boleh dipanggil LLM (model bahasa besar), juga merupakan kontrak. Nama _tool_, deskripsi, dan skema argumennya dibaca oleh model. Fungsi Python yang menjalankannya harus sepakat dengan skema itu. Jika skema ditulis tangan terpisah dari validasinya, keduanya akan menyimpang. @kode-03-tool membuat keduanya dari satu model Pydantic.
 ]
 
 #figure(

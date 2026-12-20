@@ -148,7 +148,7 @@ Pelajaran kedua: titik balik datang lebih cepat daripada yang biasanya diperkira
 
 == Apa yang sebenarnya dikerjakan arsitek
 
-Kata "arsitek" sering membayangkan seseorang yang menggambar diagram besar lalu menyerahkannya ke tim. Gambaran ini menyesatkan. Di perusahaan seukuran Lumbung, pekerjaan arsitektur biasanya dikerjakan oleh _tech lead_, _staff engineer_, atau engineer senior yang juga menulis kode.
+Kata "arsitek" sering membuat orang membayangkan seseorang yang menggambar diagram besar lalu menyerahkannya ke tim. Gambaran ini menyesatkan. Di perusahaan seukuran Lumbung, pekerjaan arsitektur biasanya dikerjakan oleh _tech lead_, _staff engineer_, atau engineer senior yang juga menulis kode.
 
 Richards dan Ford mendaftar beberapa harapan terhadap seorang arsitek. Berikut versi yang disesuaikan dengan pengalaman di tim produk:
 
@@ -276,7 +276,7 @@ Satu hal yang sering terlewat adalah anak panah dari produksi kembali ke kebutuh
 #ai-corner(judul: [Komponen yang jawabannya tidak selalu sama])[
   Hampir semua komponen yang Anda kenal bersifat deterministik: masukan yang sama menghasilkan keluaran yang sama. Model bahasa besar (_large language model_, LLM) tidak begitu. Pertanyaan yang sama bisa menghasilkan jawaban yang sedikit berbeda, dan sesekali jawaban yang salah dengan nada yakin.
 
-  Sifat ini mengubah beberapa keputusan arsitektur. Pertama, Anda butuh cara mengukur kualitas yang bukan sekadar tes lulus atau gagal; Bab 21 membahas evaluasi. Kedua, Anda butuh pengaman di sekitar model, misalnya memvalidasi keluaran sebelum dipakai; Bab 22 membahasnya. Ketiga, model adalah dependensi yang mahal dan sering berganti, sehingga cara Anda memanggilnya termasuk keputusan arsitektur. Di Lumbung, semua panggilan ke LLM melewati satu antarmuka bernama `LLMClient`, sehingga mengganti model atau vendor cukup dilakukan di satu tempat.
+  Sifat ini mengubah beberapa keputusan arsitektur. Pertama, Anda butuh cara mengukur kualitas yang bukan sekadar tes lulus atau gagal; #bab(21) membahas evaluasi. Kedua, Anda butuh pengaman di sekitar model, misalnya memvalidasi keluaran sebelum dipakai; #bab(22) membahasnya. Ketiga, model adalah dependensi yang mahal dan sering berganti, sehingga cara Anda memanggilnya termasuk keputusan arsitektur. Di Lumbung, semua panggilan ke LLM melewati satu antarmuka bernama `LLMClient`, sehingga mengganti model atau vendor cukup dilakukan di satu tempat.
 ]
 
 == Cara berpikir yang dibangun buku ini
