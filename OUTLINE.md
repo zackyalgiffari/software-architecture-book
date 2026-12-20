@@ -1,6 +1,6 @@
 # Kerangka Bab
 
-Spesifikasi isi setiap bab. "Wajib" berarti harus dibahas. "Jangan" berarti topik itu milik bab lain; cukup sebut satu kalimat dan rujuk dengan `#bab(N)`. "Visual" adalah daftar minimal; boleh ditambah jika membantu. Bab 1 dan Bab 19 sudah selesai dan menjadi contoh gaya.
+Spesifikasi isi setiap bab. "Wajib" berarti harus dibahas. "Jangan" berarti topik itu milik bab lain; cukup sebut satu kalimat dan rujuk dengan `#bab(N)`. "Visual" adalah daftar minimal; boleh ditambah jika membantu. Semua bab sudah ditulis dan disunting (Desember 2026). Bab 1 dan Bab 19 adalah contoh gaya yang disetujui pemilik buku.
 
 Sumber yang disebut di sini sudah nyata. Jika menambah sumber lain, pastikan judul, penulis, dan tahunnya benar. Jika ragu, jangan dikutip.
 
