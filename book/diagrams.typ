@@ -81,8 +81,9 @@
   } else { isi }
 })
 
-#let gambar(isi, caption, label: none) = {
-  let f = figure(muat(isi), caption: caption, kind: image)
+// placement: none (di tempat), auto, top, atau bottom (mengapung).
+#let gambar(isi, caption, label: none, placement: none) = {
+  let f = figure(muat(isi), caption: caption, kind: image, placement: placement)
   if label == none { f } else [#f #label]
 }
 

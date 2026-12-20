@@ -384,7 +384,7 @@ Richards dan Ford memakai istilah _architecture quantum_ untuk bagian sistem yan
 Campuran juga punya harga. Setiap gaya tambahan berarti pengetahuan tambahan, alat tambahan, dan cara gagal tambahan yang harus dipahami orang yang sedang _on-call_. Aturan yang saya pakai: gaya baru harus menyelesaikan masalah nyata yang bisa diukur, dan alasannya harus tercatat. Rapat impor katalog di awal bab akhirnya selesai dengan ADR berikut.
 
 #adr(
-  nomor: "024",
+  nomor: "0024",
   judul: "Impor katalog sebagai pipeline di worker aplikasi inti",
   konteks: [Pemasok mengunggah berkas 100 sampai 80.000 baris. Versi _serverless_ gagal untuk berkas besar karena batas waktu 15 menit dan menghasilkan produk ganda saat dicoba ulang. Tim Pemasok terdiri atas lima engineer dan belum punya pengalaman mengoperasikan _service_ sendiri.],
   keputusan: [Impor dibuat sebagai _pipeline_ berbasis _generator_ yang berjalan di _worker_ latar belakang milik aplikasi inti. Berkas diproses per kelompok 500 baris, dengan _upsert_ berkunci `(id_pemasok, sku)` sehingga setiap kelompok aman diulang. Pengolahan foto produk tetap memakai _serverless_.],

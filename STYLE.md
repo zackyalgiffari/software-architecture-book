@@ -210,7 +210,7 @@ Kepala setiap file bab:
 - Label: `<bab-NN>`, `<gbr-NN-nama>`, `<tbl-NN-nama>`, `<kode-NN-nama>`. NN dua digit.
 - Rujukan bab lain: `@bab-05` (tampil "Bab 5").
 - Istilah miring: `_cache_`. Kode sebaris: `` `nama_fungsi()` ``.
-- Kotak: `#ai-corner(judul: [..])[..]`, `#tradeoff(judul: [..])[..]`, `#catatan[..]`, `#insiden(judul: [..])[..]`, `#definisi([_Istilah_])[..]`, `#adr(nomor: "007", judul: "..", konteks: [..], keputusan: [..], konsekuensi: [..])`, `#daftar-periksa([..], [..])`, `#latihan([..], [..])`.
+- Kotak: `#ai-corner(judul: [..])[..]`, `#tradeoff(judul: [..])[..]`, `#catatan[..]`, `#insiden(judul: [..])[..]`, `#definisi([_Istilah_])[..]`, `#adr(nomor: "0007", judul: "..", konteks: [..], keputusan: [..], konsekuensi: [..])`, `#daftar-periksa([..], [..])`, `#latihan([..], [..])`. Nomor ADR selalu 4 digit.
 - Catatan kaki untuk sumber: `#footnote[Martin Fowler, "Microservices", 2014.]`. Hanya sumber yang benar-benar ada.
 - Kompilasi satu bab untuk cek: `make bab N=07`.
 
