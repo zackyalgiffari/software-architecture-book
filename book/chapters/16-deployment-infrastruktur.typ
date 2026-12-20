@@ -96,7 +96,7 @@ Pod adalah unit terkecil: satu atau beberapa kontainer yang berbagi jaringan. Ku
   metadata:
     name: pesanan
   spec:
-    replicas: 6
+    # replicas sengaja tidak ditulis: jumlah pod diatur HPA di bawah
     selector:
       matchLabels: {app: pesanan}
     strategy:
@@ -144,7 +144,7 @@ Pod adalah unit terkecil: satu atau beberapa kontainer yang berbagi jaringan. Ku
 
 Kubernetes mengenal tiga _probe_ untuk mengecek kondisi kontainer. _Startup probe_ menunggu sampai aplikasi selesai menyala, misalnya selesai memuat model atau menghangatkan _cache_. _Readiness probe_ menentukan apakah pod boleh menerima lalu lintas. Jika _probe_ ini gagal, Kubernetes mengeluarkan pod itu sementara dari Service, tetapi tidak mematikannya. _Liveness probe_ menentukan apakah proses macet. Jika _probe_ ini gagal beberapa kali berturut-turut, Kubernetes menjalankan ulang kontainernya.
 
-Pengaturan `maxUnavailable: 0` di @kode-16-k8s bekerja bersama _readiness probe_. Saat versi baru dirilis, Kubernetes menambah pod baru lebih dulu, menunggu sampai pod itu siap, baru mematikan pod lama. Kapasitas tidak pernah turun di bawah enam pod selama rilis.
+Pengaturan `maxUnavailable: 0` di @kode-16-k8s bekerja bersama _readiness probe_. Saat versi baru dirilis, Kubernetes menambah pod baru lebih dulu, menunggu sampai pod itu siap, baru mematikan pod lama. Kapasitas tidak pernah turun di bawah jumlah pod yang sedang berjalan selama rilis. Manifest itu juga sengaja tidak menulis `replicas`. Jika ditulis, setiap kali manifest diterapkan ulang, jumlah pod kembali ke angka itu dan melawan keputusan HPA.
 
 Bagian `resources` juga disengaja. _Request_ adalah jatah yang dipesan. _Scheduler_ memakainya untuk memilih node yang masih punya ruang. _Limit_ adalah batas atas. Kontainer yang memakai memori melebihi _limit_ langsung dimatikan, dan Kubernetes mencatat statusnya sebagai `OOMKilled`. Lumbung menyamakan _request_ dan _limit_ memori. Dengan begitu, pod tidak pernah memakai memori melebihi jatah yang dipesan, dan node tidak kehabisan memori karena beberapa pod melewati jatahnya bersamaan. Untuk CPU, Lumbung hanya memasang _request_. Dengan batas CPU, kontainer diperlambat paksa (_throttling_) walaupun node sedang longgar, dan itu muncul sebagai lonjakan latensi yang sulit dijelaskan.
 

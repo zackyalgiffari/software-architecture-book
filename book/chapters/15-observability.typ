@@ -4,7 +4,7 @@
 
 = Observability <bab-15>
 
-Pukul 20.07 saat Panen Raya 2024, latensi p95 checkout naik dari 600 ms menjadi lebih dari 6 detik. Dasbor menunjukkan CPU dan memori semua _service_ normal. Basis data juga normal. Tidak ada lonjakan _error_ yang mencolok. Lima engineer membuka log dari enam _service_ di jendela terpisah, lalu mencocokkan cap waktu satu per satu.
+Pada suatu Jumat malam di Oktober 2024, pukul 20.15, latensi p95 checkout naik dari 600 ms menjadi lebih dari 6 detik. Dasbor menunjukkan CPU dan memori semua _service_ normal. Basis data juga normal. Tidak ada lonjakan _error_ yang mencolok. Lima engineer membuka log dari enam _service_ di jendela terpisah, lalu mencocokkan cap waktu satu per satu.
 
 Tim baru menemukan penyebabnya setelah 40 menit. API ongkos kirim milik satu mitra kurir melambat, tetapi hanya untuk alamat di Sumatra. Pesanan ke Jawa tetap cepat, sehingga grafik rata-rata latensi Pengiriman terlihat wajar. Masalahnya baru terlihat saat seseorang memfilter log berdasarkan kota tujuan. Filter itu tidak ada di dasbor mana pun, karena tidak ada yang pernah membayangkan pertanyaan seperti itu.
 
@@ -137,31 +137,32 @@ _Trace_ adalah catatan perjalanan satu permintaan. Ia terdiri atas beberapa _spa
     text(fill: warna.abu, r.at(5)),
   )).flatten(),
   [],
-  box(width: lebar, height: 9pt, tanda.map(t => place(dx: lebar * t / total - 3pt, text(fill: warna.abu, str(calc.quo(t, 1000)) + " s"))).join()),
+  box(width: lebar, height: 9pt, tanda.map(t => place(dx: lebar * t / total - 3pt, text(fill: warna.abu, str(t / 1000).replace(".", ",") + " s"))).join()),
   [],
 ))
 
 #gambar(
   air-terjun(
     (
-      ("POST /checkout (gateway)", 0, 4200, 0, palet.service, "4.200 ms"),
-      ("Pesanan: buat_pesanan", 15, 4165, 1, palet.service, "4.165 ms"),
+      ("POST /checkout (gateway)", 0, 1150, 0, palet.service, "1.150 ms"),
+      ("Pesanan: buat_pesanan", 15, 1120, 1, palet.service, "1.120 ms"),
       ("DB: SELECT keranjang", 25, 35, 2, palet.data, "35 ms"),
       ("Katalog: cek_stok", 70, 120, 2, palet.service, "120 ms"),
-      ("Pengiriman: hitung_ongkir", 200, 3680, 2, palet.bahaya, "3.680 ms"),
-      ("HTTP ke API kurir", 220, 3640, 3, palet.bahaya, "3.640 ms"),
-      ("Promo: hitung_diskon", 3890, 70, 2, palet.service, "70 ms"),
-      ("Pembayaran: buat_tagihan", 3970, 180, 2, palet.service, "180 ms"),
-      ("DB: INSERT pesanan", 4152, 23, 2, palet.data, "23 ms"),
+      ("Pengiriman: hitung_ongkir", 200, 540, 2, palet.bahaya, "540 ms"),
+      ("HTTP ke kurir A", 215, 500, 3, palet.bahaya, "timeout"),
+      ("HTTP ke kurir B", 215, 140, 3, palet.service, "140 ms"),
+      ("Promo: hitung_diskon", 760, 70, 2, palet.service, "70 ms"),
+      ("Pembayaran: buat_tagihan", 840, 270, 2, palet.service, "270 ms"),
+      ("DB: INSERT pesanan", 1115, 18, 2, palet.data, "18 ms"),
     ),
-    4200,
-    (0, 1000, 2000, 3000, 4000),
+    1150,
+    (0, 250, 500, 750, 1000),
   ),
-  [_Trace_ satu checkout yang lambat saat Panen Raya 2025. Indentasi menunjukkan hubungan induk dan anak. Hampir seluruh waktu habis di satu _span_: panggilan ke API kurir eksternal.],
+  [_Trace_ satu checkout yang lambat saat Panen Raya 2025. Indentasi menunjukkan hubungan induk dan anak. Panggilan ke kurir A berhenti di _timeout_ 500 ms, sehingga Pengiriman hanya menampilkan kurir B.],
   label: <gbr-15-waterfall>,
 )
 
-Gambar itu diambil dari Panen Raya 2025, saat API kurir yang sama kembali melambat. Kali ini Lumbung sudah memasang _tracing_. Satu pandangan sudah cukup. Dari 4,2 detik waktu checkout, 3,6 detik habis menunggu API kurir. Atribut kota tujuan pada _span_ itu menunjukkan bahwa semua _trace_ yang lambat menuju Sumatra. Pertanyaan yang setahun sebelumnya butuh 40 menit kini terjawab dalam dua klik.
+Gambar itu diambil dari Panen Raya 2025, saat API kurir yang sama kembali melambat. Kali ini Lumbung sudah memasang _timeout_ dan rencana cadangan (#bab(13)), sehingga checkout tetap jalan. Namun p95-nya naik ke 1,1 detik, di atas target 800 ms. Satu pandangan ke _trace_ sudah cukup: panggilan ke kurir A selalu berhenti di _timeout_ 500 ms. Atribut kota tujuan pada _span_ itu menunjukkan bahwa semua _trace_ yang lambat menuju Sumatra. Pertanyaan yang setahun sebelumnya butuh 40 menit kini terjawab dalam dua klik.
 
 === Propagasi konteks
 
