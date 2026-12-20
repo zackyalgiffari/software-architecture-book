@@ -57,8 +57,8 @@
 /// Latihan di akhir bab.
 #let latihan(..butir) = {
   v(0.6em)
-  text(font: font-sans, size: 7.6pt, weight: "bold", tracking: 1.5pt, fill: warna.aksen)[LATIHAN]
-  v(0.1em)
+  block(sticky: true, below: 0.5em,
+    text(font: font-sans, size: 7.6pt, weight: "bold", tracking: 1.5pt, fill: warna.aksen)[LATIHAN])
   set text(size: 9.8pt)
   enum(..butir.pos())
 }
