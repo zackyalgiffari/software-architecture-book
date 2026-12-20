@@ -153,7 +153,8 @@
   show table.cell.where(y: 0): set text(weight: "semibold")
 
   // Kode
-  show raw: set text(font: font-mono)
+  // Matikan ligatur JetBrains Mono supaya -> dan != tetap tampil apa adanya.
+  show raw: set text(font: font-mono, ligatures: false, features: (calt: 0))
   show raw.where(block: false): it => box(
     fill: warna.kode-bg, inset: (x: 2.5pt), outset: (y: 2.5pt), radius: 2pt,
     text(size: 0.88em, it),
