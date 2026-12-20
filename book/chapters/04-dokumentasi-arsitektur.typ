@@ -167,12 +167,12 @@ Tingkat ketiga memecah satu kontainer menjadi komponen, yaitu modul di dalamnya.
       edge(<byr>, <kf>, "-|>", [_event_ bayar], label-side: left),
       edge(<krm>, <kf>, "-|>", [membaca _event_], label-side: left),
       edge(<ntf>, <kf>, "-|>", [membaca _event_], label-side: right),
-      edge(<krm>, <mk>, "-|>", [HTTPS], label-side: right, label-pos: 0.75),
-      edge(<ntf>, <sms>, "-|>", [HTTPS], label-side: right, label-pos: 0.75),
-      edge(<byr>, <pp>, "-|>", [HTTPS], label-side: left),
+      edge(<krm>, <mk>, "-|>", [memesan kurir], label-side: right, label-pos: 0.75),
+      edge(<ntf>, <sms>, "-|>", [mengirim pesan], label-side: right, label-pos: 0.75),
+      edge(<byr>, <pp>, "-|>", [menagih], label-side: left),
     )
   ),
-  caption: [Diagram kontainer Lumbung pada 2024. Panah dari aplikasi ke _service_ memakai HTTPS dengan JSON. Basis data PostgreSQL setiap _service_ ditulis di keterangan kotak supaya diagram tetap terbaca.],
+  caption: [Diagram kontainer Lumbung pada 2024. Semua panah sinkron memakai HTTPS dengan JSON. Basis data PostgreSQL setiap _service_ ditulis di keterangan kotak supaya diagram tetap terbaca.],
   kind: image,
   placement: auto,
 ) <gbr-04-kontainer>
